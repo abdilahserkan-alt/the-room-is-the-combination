@@ -21,26 +21,28 @@ export function panel(ctx, x, y, w, h, fill = PALETTE.panelBg) {
   ctx.stroke();
 }
 
-export function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 99) {
-  const words = text.split(' ');
+// Split text into the exact lines wrapText would draw, so callers (and
+// the QA test) can prove a message fits its area before it is painted.
+export function wrappedLines(ctx, text, maxWidth) {
+  const lines = [];
   let line = '';
-  let lines = 0;
-  for (const word of words) {
+  for (const word of text.split(' ')) {
     const test = line ? `${line} ${word}` : word;
     if (ctx.measureText(test).width > maxWidth && line) {
-      ctx.fillText(line, x, y + lines * lineHeight);
-      lines += 1;
-      if (lines >= maxLines) return lines;
+      lines.push(line);
       line = word;
     } else {
       line = test;
     }
   }
-  if (line && lines < maxLines) {
-    ctx.fillText(line, x, y + lines * lineHeight);
-    lines += 1;
-  }
+  if (line) lines.push(line);
   return lines;
+}
+
+export function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 99) {
+  const lines = wrappedLines(ctx, text, maxWidth).slice(0, maxLines);
+  lines.forEach((line, i) => ctx.fillText(line, x, y + i * lineHeight));
+  return lines.length;
 }
 
 // A little brass plate screwed under a lock, so screenshots read at thumbnail
@@ -62,11 +64,15 @@ export function nameplate(ctx, cx, y, text) {
   ctx.textBaseline = 'alphabetic';
 }
 
-// Buttons are rebuilt every frame by the renderers; input reads the last list.
-export const buttonRegistry = { buttons: [] };
+// Buttons are rebuilt every frame by the renderers; input reads the last
+// list. While a panel slides in, main.js sets offsetY to the same
+// translation it applies to the canvas, so a button's hit-box is always
+// exactly where the player sees it — even mid-animation, even on a fast
+// click. Offset is reset to 0 for everything drawn at rest.
+export const buttonRegistry = { buttons: [], offsetY: 0 };
 
 export function registerButton(x, y, w, h, action, label = '') {
-  buttonRegistry.buttons.push({ x, y, w, h, action, label });
+  buttonRegistry.buttons.push({ x, y: y + buttonRegistry.offsetY, w, h, action, label });
 }
 
 export function drawButton(ctx, x, y, w, h, label, options = {}) {

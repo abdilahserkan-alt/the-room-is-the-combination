@@ -77,10 +77,14 @@ await cdp('Page.navigate', { url: pageUrl });
 await sleep(900);
 
 // Canvas geometry, so logical 1280x800 coordinates map to real pixels.
-const rect = await evaluate(`(() => { const r = document.getElementById('game').getBoundingClientRect();
-  return { left: r.left, top: r.top, width: r.width, height: r.height, inner: [innerWidth, innerHeight] }; })()`);
-console.log(`canvas rect ${JSON.stringify(rect)}`);
-async function clickLogical(x, y, label) {
+let rect = null;
+async function refreshRect() {
+  rect = await evaluate(`(() => { const r = document.getElementById('game').getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height, inner: [innerWidth, innerHeight] }; })()`);
+  console.log(`canvas rect ${JSON.stringify(rect)}`);
+}
+await refreshRect();
+async function clickLogical(x, y, label, settleMs = 320) {
   const px = rect.left + (x / 1280) * rect.width;
   const py = rect.top + (y / 800) * rect.height;
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: px, y: py });
@@ -88,8 +92,18 @@ async function clickLogical(x, y, label) {
   await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: px, y: py, button: 'left', clickCount: 1 });
   await sleep(40);
   await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: px, y: py, button: 'left', clickCount: 1 });
-  await sleep(320); // panel slide-in + frame render
+  await sleep(settleMs); // panel slide-in + frame render
   console.log(`  click (${Math.round(x)},${Math.round(y)}) ${label}`);
+}
+// No courtesy sleeps: the click lands while the panel is still sliding.
+async function clickFast(x, y, label, settleMs = 320) {
+  const px = rect.left + (x / 1280) * rect.width;
+  const py = rect.top + (y / 800) * rect.height;
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: px, y: py });
+  await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: px, y: py, button: 'left', clickCount: 1 });
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: px, y: py, button: 'left', clickCount: 1 });
+  await sleep(settleMs);
+  console.log(`  fast click (${Math.round(x)},${Math.round(y)}) ${label}`);
 }
 async function pressKey(key) {
   await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key, text: key.length === 1 ? key : undefined });
@@ -232,6 +246,96 @@ await expectStatus('minute hand +15', 'force-chain button feeds the rival');
 await pressKey('?');
 await screenshot('11-help.png');
 await pressKey('Escape');
+
+console.log('\n== RUN 3: adversarial QA — fast clicks, keyboard only, resize ==');
+// Restart is armed, not instant: one R warns, the second restarts.
+await pressKey('r');
+await expectStatus('Press RESTART again', 'single R only arms restart');
+await pressKey('r');
+await expectStatus('door clicked shut', 'second R restarts');
+// Fast click during the 220ms panel slide: aim at the visual bottom edge
+// of the first menu row (3px below its resting hit-box). It only lands
+// if the hit-box rides the animation with the drawn button.
+await clickFast(462, 566, 'hotspot desk (fast)', 10);
+await clickFast(630, 569, 'menu row visual bottom edge, mid-slide', 60);
+await screenshot('12a-fast-click.png');
+await sleep(300);
+await expectStatus('every lock you open', 'fast click hits the sliding menu row');
+// Keyboard only: Tab to the desk, Enter, Enter reads the note again
+// after an armed restart; arrows + Enter take the opener; [ ] + Enter
+// selects it and the message line describes it.
+await pressKey('r');
+await pressKey('r');
+for (let i = 0; i < 9; i++) await pressKey('Tab');
+await screenshot('12-keyboard-focus.png');
+await pressKey('Enter');
+await pressKey('Enter');
+await expectStatus('every lock you open', 'keyboard: Tab+Enter reads the desk note');
+await pressKey('Enter'); // reopen desk menu
+await pressKey('Enter'); // first row is now: take the letter opener
+await expectStatus('Taken: Letter Opener', 'keyboard: menu cursor takes the opener');
+await pressKey(']');
+await pressKey('Enter');
+await expectStatus('argue with a latch', 'keyboard: [ ] + Enter selects and describes a tool');
+await pressKey('Enter'); // put it down again
+// Mouse: clicking another hotspot switches the open menu; the coat
+// search then runs from the switched menu.
+await clickLogical(138, 500, 'hotspot fireplace');
+await clickLogical(1023, 300, 'hotspot coat (switches menu)');
+await clickLogical(1023, 239, 'menu row "search-coat"');
+await expectStatus('Matches', 'menu switches hotspot on click');
+// Empty-menu hotspot explains itself; empty room click closes the menu.
+await clickLogical(330, 374, 'hotspot bookshelf (nothing to do yet)');
+await screenshot('13-empty-menu.png');
+await clickLogical(478, 180, 'empty room (closes menu)');
+await clickLogical(138, 626, 'hotspot radiator (empty menu)');
+await pressKey('Escape');
+// Journal paging by keyboard, pause by mouse.
+await pressKey('i');
+await pressKey('ArrowLeft');
+await pressKey('ArrowRight');
+await screenshot('14-journal-paged.png');
+await pressKey('Escape');
+await pressKey('p');
+await clickLogical(940, 741, 'HINT button while paused');
+await expectStatus('Paused', 'paused clicks explain themselves');
+await clickLogical(565, 415, 'RESUME button');
+await pressKey('p');
+await pressKey('p');
+// Longest message in the game, wrapped over two lines above inventory.
+mirror = createInitialState();
+mirror.items = ['letter-opener', 'matches'];
+await clickHotspotAction('fireplace', 'take-candle');
+await clickLogical(16 + 1 * 51 + 22, 770, 'inventory matches');
+await clickLogical(16 + 2 * 51 + 22, 770, 'inventory candle');
+await expectStatus('brave light', 'matches + candle combine by mouse');
+await clickLogical(330, 374, 'hotspot bookshelf');
+await clickLogical(330, 374, 'menu row "read spines by candlelight"');
+await expectStatus('Candlelight picks out', 'long message shown in full');
+await screenshot('15-long-message.png');
+// Resize smaller and larger than 1280x800: clicks still land true.
+await cdp('Emulation.setDeviceMetricsOverride',
+  { width: 900, height: 600, deviceScaleFactor: 1, mobile: false });
+await sleep(300);
+await refreshRect();
+await clickLogical(1168, 634, 'hotspot globe at 900x600');
+await clickLogical(1078, 633, 'menu row "spin the globe" at 900x600');
+await expectStatus('globe spins', 'clicks land at 900x600');
+await cdp('Emulation.setDeviceMetricsOverride',
+  { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false });
+await sleep(300);
+await refreshRect();
+await clickLogical(1060, 648, 'hotspot cat at 1600x1000');
+await clickLogical(1060, 633, 'menu row "read the cat collar" at 1600x1000');
+await expectStatus('Feed me at the chime', 'clicks land at 1600x1000');
+await cdp('Emulation.clearDeviceMetricsOverride');
+await sleep(300);
+await refreshRect();
+// Mouse-only restart: the button arms, then confirms.
+await clickLogical(1207, 779, 'RESTART button (arm)');
+await expectStatus('Press RESTART again', 'restart button arms first');
+await clickLogical(1207, 779, 'RESTART button (confirm)');
+await expectStatus('door clicked shut', 'restart button confirms');
 
 console.log(failures === 0 ? '\nPLAYTEST ALL PASS' : `\nPLAYTEST ${failures} FAILURE(S)`);
 ws.close();

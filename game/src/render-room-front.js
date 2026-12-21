@@ -7,6 +7,7 @@ import { nameplate, seededRandom } from './draw-helpers.js';
 import { HOTSPOT_BY_ID } from './content-hotspots.js';
 import { shadowTarget, SHADOW_TARGETS } from './rival.js';
 import { drawWashstand } from './render-washstand.js';
+import { drawRadiator } from './render-radiator.js';
 export { drawFireplace } from './render-hearth.js';
 
 function rectOf(id) { return HOTSPOT_BY_ID[id].rect; }
@@ -201,36 +202,7 @@ export function drawPlantToolboxRadiator(ctx, state, time) {
     ctx.font = FONTS.labelSmall;
     ctx.fillText('OPEN', tx + tw / 2 - 16, ty + th + 14);
   }
-  const [rx, ry, rw, rh] = rectOf('radiator');
-  for (let i = 0; i < 8; i++) {
-    const colX = rx + 6 + i * ((rw - 12) / 8);
-    const colGrad = ctx.createLinearGradient(colX, ry, colX + 14, ry);
-    colGrad.addColorStop(0, '#2c383b');
-    colGrad.addColorStop(0.42, '#5a6d70');
-    colGrad.addColorStop(0.62, '#43565a');
-    colGrad.addColorStop(1, '#232e30');
-    ctx.fillStyle = colGrad;
-    ctx.beginPath();
-    ctx.roundRect(colX, ry + 8, 14, rh - 16, 6);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,170,90,0.13)'; // firelight on the iron
-    ctx.fillRect(colX + 2, ry + 12, 3, rh - 24);
-  }
-  ctx.fillStyle = '#334145';
-  ctx.fillRect(rx, ry + 4, rw, 8);
-  ctx.fillRect(rx, ry + rh - 12, rw, 8);
-  ctx.strokeStyle = PALETTE.brassDark;
-  ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(rx + rw - 4, ry + 16, 8, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(rx + rw - 12, ry + 16); ctx.lineTo(rx + rw + 4, ry + 16);
-  ctx.moveTo(rx + rw - 4, ry + 8); ctx.lineTo(rx + rw - 4, ry + 24);
-  ctx.stroke();
-  if (!has(state, 'brass-key')) {
-    const glint = 0.55 + Math.sin(time * 0.006) * 0.45;
-    ctx.fillStyle = `rgba(238,210,122,${glint})`;
-    ctx.beginPath(); ctx.arc(rx + rw - 16, ry + rh - 6, 5, 0, Math.PI * 2); ctx.fill();
-  }
+  drawRadiator(ctx, state, time);
 }
 
 export function drawRugFloorboardCatGlobe(ctx, state, time) {

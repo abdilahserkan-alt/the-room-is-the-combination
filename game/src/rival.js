@@ -12,9 +12,21 @@ export const RIVAL_COSTS = {
   hint: 4,
   forceChain: 15,
   forceToolbox: 6,
-  reopenRelocked: 2,
   idleMinute: 1, // every 75 real seconds, the minute hand creeps
 };
+
+// Two combinations genuinely bend these prices, so no flag is lore-only:
+// a wound pocket watch times each lock's mechanism (wrong codes cost one
+// minute less), and a lens-over-mirror shadow-reader reads the room well
+// enough that hints cost half. Panel labels and messages read these same
+// helpers, so the price shown is always the price charged.
+export function wrongCodeCost(state, base) {
+  return Math.max(1, base - (state.flags.watchWound ? 1 : 0));
+}
+
+export function hintCost(state) {
+  return state.flags.shadowReader ? Math.ceil(RIVAL_COSTS.hint / 2) : RIVAL_COSTS.hint;
+}
 
 export function advanceRival(state, minutes, reason) {
   state.rivalMinutes = Math.min(RIVAL_LIMIT_MINUTES, state.rivalMinutes + minutes);

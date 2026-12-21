@@ -15,7 +15,6 @@ export function createInitialState() {
     actionsSinceProgress: 0, // drives the "hint only when stuck" rule
     hintsUsed: 0,
     wrongCodes: 0,
-    startedAtMs: 0,
     ending: null, // ending id once the run is over
     message: 'The door clicked shut behind you. The clock has stopped at six.',
     messageKind: 'info',
@@ -56,7 +55,9 @@ export function learnClue(state, clueId) {
 // Stage drives hint tiers and the objective line.
 export function currentStage(state) {
   if (state.ending) return 'ended';
-  if (!state.flags.drawerOpen) return 'drawer';
+  // drawerOpenedOnce, not drawerOpen: the safe re-locks the drawer, and
+  // the objective must not slide back to lock 1 when it does.
+  if (!state.flags.drawerOpenedOnce) return 'drawer';
   if (!state.flags.safeOpen) return 'safe';
   if (!state.flags.doorOpen) return 'door';
   return 'escape';

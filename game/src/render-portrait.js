@@ -284,41 +284,57 @@ function drawArmAndWatch(ctx, cx, top) {
   ctx.quadraticCurveTo(cx + 38, top + 66, handX + 2, handY + 6);
   ctx.stroke();
   ctx.setLineDash([]);
-  const wx = handX + 3;
-  const wy = handY + 17;
-  const glow = ctx.createRadialGradient(wx, wy, 1, wx, wy, 26);
-  glow.addColorStop(0, 'rgba(255,214,150,0.4)');
+  // The pocket watch is the portrait's whole point — stopped at nine —
+  // so it is painted large enough to read even in the cover thumbnail.
+  const wx = handX + 1;
+  const wy = handY + 21;
+  const glow = ctx.createRadialGradient(wx, wy, 1, wx, wy, 34);
+  glow.addColorStop(0, 'rgba(255,214,150,0.45)');
   glow.addColorStop(1, 'rgba(255,214,150,0)');
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(wx, wy, 26, 0, Math.PI * 2);
+  ctx.arc(wx, wy, 34, 0, Math.PI * 2);
   ctx.fill();
-  ellipse(ctx, wx, wy - 16, 3.4, 3.4, PALETTE.brass);
-  ellipse(ctx, wx, wy, 16, 16, PALETTE.bone);
+  ellipse(ctx, wx, wy - 21, 4.2, 4.2, PALETTE.brass);
+  ctx.strokeStyle = PALETTE.brassDark;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(wx, wy - 17); ctx.lineTo(wx, wy - 13); ctx.stroke();
+  ellipse(ctx, wx, wy, 21, 21, PALETTE.bone);
   ctx.strokeStyle = PALETTE.brass;
-  ctx.lineWidth = 3.6;
+  ctx.lineWidth = 4.4;
   ctx.beginPath();
-  ctx.arc(wx, wy, 16, 0, Math.PI * 2);
+  ctx.arc(wx, wy, 21, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(90,64,32,0.55)';
+  ctx.lineWidth = 1.4;
+  for (let tick = 0; tick < 12; tick++) {
+    const a = (tick / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(wx + Math.cos(a) * 17.5, wy + Math.sin(a) * 17.5);
+    ctx.lineTo(wx + Math.cos(a) * 19.5, wy + Math.sin(a) * 19.5);
+    ctx.stroke();
+  }
   ctx.fillStyle = PALETTE.ink;
-  ctx.font = '700 9.5px Georgia, serif';
+  ctx.font = '700 11px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText('XII', wx, wy - 7.6);
-  ctx.fillText('IX', wx - 10.2, wy + 3.4);
+  ctx.fillText('XII', wx, wy - 10);
+  ctx.fillText('IX', wx - 13.5, wy + 4);
+  ctx.fillText('III', wx + 13.5, wy + 4);
   ctx.textAlign = 'left';
   ctx.strokeStyle = PALETTE.rivalRed;
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(wx, wy);
-  ctx.lineTo(wx - 11, wy); // hour hand on nine
+  ctx.lineTo(wx - 14.5, wy); // hour hand on nine
   ctx.stroke();
   ctx.strokeStyle = PALETTE.ink;
-  ctx.lineWidth = 1.8;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
   ctx.moveTo(wx, wy);
-  ctx.lineTo(wx, wy - 11);
+  ctx.lineTo(wx, wy - 15);
   ctx.stroke();
-  ellipse(ctx, wx, wy, 1.9, 1.9, PALETTE.brassDark);
+  ellipse(ctx, wx, wy, 2.4, 2.4, PALETTE.brassDark);
   path(ctx, [[cx - 14, top + 6], [cx - 30, top + 34], [cx - 16, top + 44], [cx - 8, top + 24]], '#175c57');
   ellipse(ctx, cx - 15, top + 46, 6, 4.6, '#e9d0ac', -0.4);
   ctx.save();

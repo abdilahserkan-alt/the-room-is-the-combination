@@ -2,7 +2,7 @@
 // five actions without progress (the player is genuinely stuck), each hint
 // costs the rival four minutes, and tiers escalate from a nudge to the answer.
 import { currentStage } from './state.js';
-import { advanceRival, RIVAL_COSTS } from './rival.js';
+import { advanceRival, hintCost } from './rival.js';
 
 export const STUCK_THRESHOLD = 5;
 
@@ -41,7 +41,7 @@ export function nextHintTier(state) {
 
 export function takeHint(state) {
   if (!hintAvailable(state)) {
-    state.message = `No hint yet — hints come when you are truly stuck (${state.actionsSinceProgress}/${STUCK_THRESHOLD} actions without progress).`;
+    state.message = `No hint yet (${state.actionsSinceProgress}/${STUCK_THRESHOLD} stuck) — search the room; every fruitless poke brings the hint closer.`;
     state.messageKind = 'info';
     return null;
   }
@@ -51,8 +51,9 @@ export function takeHint(state) {
   state.flags[`hints_${stage}`] = (state.flags[`hints_${stage}`] ?? 0) + 1;
   state.hintsUsed += 1;
   state.actionsSinceProgress = 0;
-  advanceRival(state, RIVAL_COSTS.hint, 'hint taken');
-  state.message = `Hint (+${RIVAL_COSTS.hint} min to the chime): ${text}`;
+  const cost = hintCost(state);
+  advanceRival(state, cost, 'hint taken');
+  state.message = `Hint (+${cost} min to the chime): ${text}`;
   state.messageKind = 'info';
   return text;
 }

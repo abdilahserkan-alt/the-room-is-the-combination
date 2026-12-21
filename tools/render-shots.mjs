@@ -1,7 +1,9 @@
 // Render the four entry screenshots from the staged, genuinely reachable
-// states in game/src/shots.js (?shot=cover|keypad|journal|final), captured
+// states in game/src/shots.js (?shot=cover|keypad|dial|final), captured
 // in headless Chromium over CDP at exactly 1280x800 as JPEG. Quality steps
-// down until each file is inside the 256 KiB cap.
+// down in small increments until each file is at or under the 240 KiB
+// safety target — a real margin under the 256 KiB cap, so a re-render on
+// a slightly different Chromium can never tip a shot over the limit.
 //
 // Run: node tools/render-shots.mjs   (CHROME_BIN overrides the binary)
 import { spawn } from 'node:child_process';
@@ -15,10 +17,11 @@ const CHROME = process.env.CHROME_BIN
 const SHOTS = [
   ['1-cover.jpg', 'cover'],
   ['2-keypad.jpg', 'keypad'],
-  ['3-journal.jpg', 'journal'],
+  ['3-dial-safe.jpg', 'dial'],
   ['4-final.jpg', 'final'],
 ];
-const MAX_BYTES = 262144;
+const CAP_BYTES = 262144; // the bounty's 256 KiB hard cap
+const TARGET_BYTES = 245760; // our 240 KiB safety margin under it
 
 const gameRoot = new URL('../game/', import.meta.url).pathname;
 const shotsDir = new URL('../screenshots/', import.meta.url).pathname;
@@ -68,16 +71,17 @@ for (const [file, shot] of SHOTS) {
   await cdp('Page.navigate', { url: `${base}?shot=${shot}` });
   await sleep(1100); // module load + first frames; shot mode freezes time
   let best = null;
-  for (const quality of [88, 80, 72, 64, 56]) {
+  for (const quality of [88, 84, 80, 76, 72, 68, 64, 60, 56, 48]) {
     const msg = await cdp('Page.captureScreenshot', { format: 'jpeg', quality });
     const bytes = Buffer.from(msg.result.data, 'base64');
     best = { bytes, quality };
-    if (bytes.length <= MAX_BYTES) break;
+    if (bytes.length <= TARGET_BYTES) break;
   }
   await writeFile(join(shotsDir, file), best.bytes);
   console.log(`${file}  ${best.bytes.length} bytes  (jpeg q${best.quality})`
-    + (best.bytes.length > MAX_BYTES ? '  OVER 256 KiB CAP!' : ''));
-  if (best.bytes.length > MAX_BYTES) process.exitCode = 1;
+    + (best.bytes.length > CAP_BYTES ? '  OVER 256 KiB CAP!'
+      : best.bytes.length > TARGET_BYTES ? '  OVER 240 KiB SAFETY TARGET!' : ''));
+  if (best.bytes.length > TARGET_BYTES) process.exitCode = 1;
 }
 ws.close();
 chrome.kill();

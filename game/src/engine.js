@@ -64,7 +64,7 @@ export function applyAction(state, actionId, payload = null) {
     return next;
   }
   if (actionId === 'enter-safe-dial') {
-    if (!next.flags.drawerOpen) {
+    if (!next.flags.drawerOpenedOnce) {
       next.message = 'The dial will not turn. A chain inside the wall holds it — the drawer must open first. Every lock, in its hour.';
       next.messageKind = 'bad';
       return next;
@@ -73,7 +73,7 @@ export function applyAction(state, actionId, payload = null) {
     return next;
   }
   if (actionId === 'enter-final-dial') {
-    if (!next.flags.drawerOpen || !next.flags.safeOpen) {
+    if (!next.flags.drawerOpenedOnce || !next.flags.safeOpen) {
       next.message = 'The door dials are frozen. The chain only loosens for hours already earned — drawer, then safe.';
       next.messageKind = 'bad';
       return next;
@@ -90,7 +90,7 @@ export function applyAction(state, actionId, payload = null) {
   if (combo) {
     if (canCombine(next, combo)) applyCombination(next, combo);
     else {
-      next.message = 'Those two do not combine — yet.';
+      next.message = 'Those two do not combine — yet. Try tools that share a purpose: light, reach, measure, wind.';
       next.messageKind = 'info';
       next.actionsSinceProgress += 1;
     }
@@ -99,7 +99,13 @@ export function applyAction(state, actionId, payload = null) {
 
   const action = ACTION_BY_ID[actionId];
   if (!action || !requirementsMet(next, action.requires)) {
-    next.message = 'Nothing happens. The room is patient; be specific.';
+    // A refused action still teaches: name the sensible next step
+    // instead of a shrug, without ever leaking a code.
+    next.message = actionId === 'force-chain' && next.flags.doorOpen
+      ? 'The chain is already off. Walk out — or finish the clockmaker\'s work first.'
+      : actionId === 'loot-drawer' && next.flags.drawerRelocked
+        ? 'Re-locked by the safe, as the law demands. The keypad still wants the room counted.'
+        : 'Nothing happens. The room is patient; be specific — search, count, read the shadow.';
     next.messageKind = 'info';
     next.actionsSinceProgress += 1;
     return next;
@@ -119,7 +125,7 @@ export function solverMoves(state) {
     if (canCombine(state, combo)) moves.push(combo.id);
   }
   if (!state.flags.drawerOpen) moves.push('enter-drawer-code');
-  if (state.flags.drawerOpen && state.flags.paintingOpen && !state.flags.safeOpen) moves.push('enter-safe-dial');
-  if (state.flags.drawerOpen && state.flags.safeOpen && !state.flags.doorOpen) moves.push('enter-final-dial');
+  if (state.flags.drawerOpenedOnce && state.flags.paintingOpen && !state.flags.safeOpen) moves.push('enter-safe-dial');
+  if (state.flags.drawerOpenedOnce && state.flags.safeOpen && !state.flags.doorOpen) moves.push('enter-final-dial');
   return moves;
 }

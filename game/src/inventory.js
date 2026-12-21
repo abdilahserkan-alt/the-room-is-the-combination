@@ -18,7 +18,7 @@ export const COMBINATIONS = [
   {
     id: 'lens-and-mirror', a: 'lens', b: 'mirror', label: 'Lens over mirror',
     flag: 'shadowReader',
-    text: 'Lens over mirror: a shadow-reader. Faint ink and worn engraving will confess to this.',
+    text: 'Lens over mirror: a shadow-reader. You read the room so well that hints now cost half.',
   },
   {
     id: 'mark-ribbon', a: 'chalk', b: 'ribbon', label: 'Chalk-mark the ribbon',
@@ -33,7 +33,7 @@ export const COMBINATIONS = [
   {
     id: 'wind-watch', a: 'winding-key', b: 'pocket-watch', label: 'Wind the pocket watch',
     flag: 'watchWound', clue: 'watch-wound',
-    text: 'The watch wakes with a tick like a held breath released. It counts the rival exactly now.',
+    text: 'The watch wakes ticking true. It times every lock — wrong codes now cost a minute less.',
   },
   {
     id: 'reach-tool', a: 'tweezers', b: 'ribbon', label: 'Tie tweezers to the ribbon',

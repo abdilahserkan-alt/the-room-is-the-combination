@@ -124,7 +124,9 @@ export const LOCK_ACTIONS = [
   },
   {
     id: 'deduce-final', hotspot: 'door', step: true, label: 'Think: what does the door remember?',
-    requires: { flags: ['drawerOpen', 'safeOpen'], notFlags: ['finalKnown'] },
+    // drawerOpenedOnce: the safe has re-locked the drawer by now, and
+    // thinking must not require re-opening it first.
+    requires: { flags: ['drawerOpenedOnce', 'safeOpen'], notFlags: ['finalKnown'] },
     effects: {
       flags: ['finalKnown'], clues: ['final-combination'], progress: true,
       message: 'Seven when the drawer opened. Eight when the safe opened. Nine is yours to claim. 7 — 8 — 9.',

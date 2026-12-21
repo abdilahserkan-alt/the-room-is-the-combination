@@ -5,11 +5,12 @@ import { PALETTE, FONTS } from './palette.js';
 import { drawButton, panel, registerButton, roundedRect, wrapText } from './draw-helpers.js';
 import { ITEMS } from './content-items.js';
 import { currentStage, STAGE_OBJECTIVES } from './state.js';
-import { rivalFraction, rivalLabel, RIVAL_COSTS } from './rival.js';
+import { rivalFraction, rivalLabel, RIVAL_COSTS, hintCost } from './rival.js';
 import { hintAvailable, STUCK_THRESHOLD } from './hints.js';
 import { breadthStrip } from './content-counts.js';
 import { drawGear } from './render-props.js';
 import { drawItemIcon } from './render-icons.js';
+import { HOTSPOT_BY_ID } from './content-hotspots.js';
 
 export function drawHeader(ctx, state, ui) {
   ctx.fillStyle = '#0d1a1c';
@@ -36,7 +37,9 @@ export function drawHeader(ctx, state, ui) {
   ctx.fillText('RIVAL: THE NINTH HOUR', rx + 16, 34);
   ctx.fillStyle = PALETTE.bone;
   ctx.font = FONTS.bodySmall;
-  ctx.fillText(`Escape before the tenth chime — ${rivalLabel(state)}`, rx + 16, 54);
+  // A wound pocket watch counts the rival exactly, in the open.
+  const watchNote = state.flags.watchWound ? ` · watch ${state.rivalMinutes}/60` : '';
+  ctx.fillText(`Escape before the tenth chime — ${rivalLabel(state)}${watchNote}`, rx + 16, 54);
   ctx.fillStyle = '#3a1a16';
   roundedRect(ctx, rx + 16, 62, 336, 10, 5);
   ctx.fill();
@@ -55,25 +58,28 @@ export function drawBottomBar(ctx, state, ui) {
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(0, 688); ctx.lineTo(1280, 688); ctx.stroke();
 
-  // message line
+  // Message area: two full lines reserved, left of the buttons, so the
+  // longest message in the game (a hint, a refusal) is never cut and
+  // never covers the inventory below it. The QA test measures every
+  // message string against this exact width and line count.
   ctx.font = 'italic 16px Georgia, serif';
   ctx.fillStyle = state.messageKind === 'bad' ? PALETTE.rivalRedBright
     : state.messageKind === 'good' ? PALETTE.goodGreen : PALETTE.textMain;
-  wrapText(ctx, state.message, 16, 712, 1248, 19, 1);
+  wrapText(ctx, state.message, 16, 708, 804, 19, 2);
 
   // inventory slots
   ctx.fillStyle = PALETTE.textDim;
   ctx.font = FONTS.labelSmall;
-  ctx.fillText('INVENTORY', 16, 736);
+  ctx.fillText('INVENTORY', 16, 742);
   // breadth strip, counted from content — never hand-typed
   ctx.fillStyle = PALETTE.brassBright;
   ctx.font = '700 13px "Trebuchet MS", Verdana, sans-serif';
-  ctx.fillText(breadthStrip(), 104, 736);
-  const slot = 46;
-  const gap = 5;
+  ctx.fillText(breadthStrip(), 104, 742);
+  const slot = 44;
+  const gap = 7;
   state.items.forEach((itemId, i) => {
     const sx = 16 + i * (slot + gap);
-    const sy = 744;
+    const sy = 748;
     const selected = ui.selectedItem === itemId;
     // slot well with a soft inner shadow, the tool itself drawn as an
     // object, and its name on a tiny brass label strip underneath
@@ -92,7 +98,7 @@ export function drawBottomBar(ctx, state, ui) {
       roundedRect(ctx, sx - 2, sy - 2, slot + 4, slot + 4, 9);
       ctx.stroke();
     }
-    drawItemIcon(ctx, itemId, sx + slot / 2, sy + 19, ui.time);
+    drawItemIcon(ctx, itemId, sx + slot / 2, sy + 18, ui.time);
     ctx.fillStyle = 'rgba(10,18,20,0.72)';
     ctx.fillRect(sx + 3, sy + slot - 13, slot - 6, 10);
     ctx.fillStyle = selected ? PALETTE.brassBright : PALETTE.textDim;
@@ -101,6 +107,15 @@ export function drawBottomBar(ctx, state, ui) {
     const short = ITEMS[itemId].name.split(' ').slice(-1)[0].toUpperCase().slice(0, 7);
     ctx.fillText(short, sx + slot / 2, sy + slot - 5);
     ctx.textAlign = 'left';
+    // keyboard focus ring ([ ] cycles tools, Enter selects/combines)
+    if (ui.focusMode === 'item' && ui.focusItem === i) {
+      ctx.strokeStyle = PALETTE.bone;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      roundedRect(ctx, sx - 3, sy - 3, slot + 6, slot + 6, 9);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     registerButton(sx, sy, slot, slot, `item:${itemId}`, ITEMS[itemId].name);
   });
   if (state.items.length === 0) {
@@ -109,19 +124,52 @@ export function drawBottomBar(ctx, state, ui) {
     ctx.fillText('(empty — search the room)', 16, 772);
   }
 
-  // costly options + journal/help, always visible
-  const bx = 852;
+  // Costly options + journal/help/restart, always visible and always
+  // mouse-reachable. Prices shown are the prices charged (hintCost reads
+  // the shadow-reader flag); spent options disable instead of shrugging.
+  const bx = 836;
   const hintReady = hintAvailable(state);
-  drawButton(ctx, bx, 724, 196, 34,
-    hintReady ? `HINT  (+${RIVAL_COSTS.hint} min)` : `HINT when stuck ${state.actionsSinceProgress}/${STUCK_THRESHOLD}`,
-    { action: 'hint', fill: hintReady ? '#4a3410' : '#24383b', edge: PALETTE.candleGlow });
-  drawButton(ctx, bx + 206, 724, 206, 34,
-    `FORCE THE CHAIN  (+${RIVAL_COSTS.forceChain} min)`,
-    { action: 'force-chain', fill: '#4a1a14', edge: PALETTE.rivalRedBright });
-  drawButton(ctx, bx, 764, 128, 30, 'JOURNAL  [I]', { action: 'journal' });
-  drawButton(ctx, bx + 138, 764, 128, 30, 'HELP  [?]', { action: 'help' });
-  drawButton(ctx, bx + 276, 764, 136, 30, ui.muted ? 'SOUND OFF [M]' : 'SOUND ON [M]', { action: 'mute' });
+  drawButton(ctx, bx, 724, 208, 34,
+    hintReady ? `HINT  (+${hintCost(state)} min)` : `HINT when stuck ${state.actionsSinceProgress}/${STUCK_THRESHOLD}`,
+    {
+      action: 'hint', fill: hintReady ? '#4a3410' : '#24383b',
+      edge: PALETTE.candleGlow, disabled: Boolean(state.ending),
+    });
+  drawButton(ctx, bx + 213, 724, 215, 34,
+    state.flags.doorOpen ? 'THE CHAIN IS OFF' : `FORCE THE CHAIN  (+${RIVAL_COSTS.forceChain} min)`,
+    {
+      action: 'force-chain', fill: '#4a1a14', edge: PALETTE.rivalRedBright,
+      disabled: Boolean(state.flags.doorOpen || state.ending),
+    });
+  drawButton(ctx, bx, 764, 108, 30, 'JOURNAL [I]', { action: 'journal', font: FONTS.labelSmall });
+  drawButton(ctx, bx + 113, 764, 88, 30, 'HELP [?]', { action: 'help', font: FONTS.labelSmall });
+  drawButton(ctx, bx + 206, 764, 104, 30, ui.muted ? 'MUTED [M]' : 'SOUND [M]',
+    { action: 'mute', font: FONTS.labelSmall });
+  drawButton(ctx, bx + 315, 764, 113, 30, ui.restartArmed ? 'RESTART?' : 'RESTART [R]',
+    { action: 'restart', font: FONTS.labelSmall, edge: ui.restartArmed ? PALETTE.rivalRedBright : PALETTE.brass });
 
+}
+
+// Keyboard focus in the room (Tab cycles hotspots): a dashed brass frame
+// and the hotspot's name, so keyboard-only play reads like hovering.
+export function drawFocusFrame(ctx, ui) {
+  if (ui.panel || ui.focusMode !== 'room' || !ui.focusHotspot) return;
+  const hotspot = HOTSPOT_BY_ID[ui.focusHotspot];
+  if (!hotspot) return;
+  const [x, y, w, h] = hotspot.rect;
+  ctx.strokeStyle = PALETTE.brassBright;
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([9, 6]);
+  roundedRect(ctx, x - 4, y - 4, w + 8, h + 8, 8);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = FONTS.label;
+  const labelW = ctx.measureText(hotspot.label).width + 20;
+  const lx = Math.max(8, Math.min(x + w / 2 - labelW / 2, 1280 - labelW - 8));
+  const ly = Math.max(94, y - 36);
+  panel(ctx, lx, ly, labelW, 28, 'rgba(13,26,28,0.94)');
+  ctx.fillStyle = PALETTE.bone;
+  ctx.fillText(hotspot.label, lx + 10, ly + 19);
 }
 
 export function drawHoverLabel(ctx, ui) {

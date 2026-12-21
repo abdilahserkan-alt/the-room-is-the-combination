@@ -6,7 +6,6 @@ export const ESCAPE_ACTIONS = [
   {
     id: 'force-chain', hotspot: 'door', step: true, label: 'Force the chain (+15 min, likely fails)',
     requires: { notFlags: ['doorOpen'] },
-    repeatable: true,
     effects: {
       rival: 15,
       message: 'You heave. The chain holds like it was forged from the law itself. Minute hand +15 min. Brute force is the rival\'s favourite food.',

@@ -45,8 +45,13 @@ check('3-4 screenshots, cover first', shots.length >= 3 && shots.length <= 4 && 
   shots.join(', '));
 for (const shot of shots) {
   const bytes = statSync(join(shotsDir, shot)).size;
-  check(`screenshot ${shot} <= 256 KiB`, bytes <= 262144, `${bytes} bytes`);
+  // 240 KiB, not the 256 KiB cap: a safety margin so no re-render or
+  // re-encode can ever tip a shot over the bounty's hard limit.
+  check(`screenshot ${shot} <= 240 KiB safety target`, bytes <= 245760, `${bytes} bytes`);
 }
+check('keypad and dial safe both get a screenshot',
+  shots.some((s) => s.includes('keypad')) && shots.some((s) => s.includes('dial')),
+  shots.join(', '));
 
 console.log(failures === 0 ? '\nALL CHECKS PASS' : `\n${failures} CHECK(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

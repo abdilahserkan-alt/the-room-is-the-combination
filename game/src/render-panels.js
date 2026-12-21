@@ -5,19 +5,36 @@ import { PALETTE, FONTS } from './palette.js';
 import { panel, drawButton, wrapText, roundedRect } from './draw-helpers.js';
 import { availableActions } from './engine.js';
 import { HOTSPOT_BY_ID } from './content-hotspots.js';
-import { journalEntries, hoursEarnedLine } from './journal.js';
+import { journalPage, hoursEarnedLine } from './journal.js';
 import { ENDINGS, finalScore } from './endings.js';
-import { RIVAL_COSTS } from './rival.js';
+import { RIVAL_COSTS, wrongCodeCost } from './rival.js';
+
+// The rows a hotspot menu offers, in order. Shared by the renderer, the
+// keyboard cursor, and the click playtest, so all three read one menu.
+export function menuRowsFor(state, hotspotId) {
+  const extra = [];
+  if (hotspotId === 'drawer' && !state.flags.drawerOpen) extra.push({ id: 'open-keypad', label: 'Use the brass keypad…' });
+  if (hotspotId === 'safe' && state.flags.paintingOpen && !state.flags.safeOpen) extra.push({ id: 'open-safe-dial', label: 'Turn the dial…' });
+  if (hotspotId === 'door' && !state.flags.doorOpen) extra.push({ id: 'open-final-dial', label: 'Set the three door dials…' });
+  return [...extra, ...availableActions(state, hotspotId).map((a) => ({ id: `action:${a.id}`, label: a.label }))];
+}
+
+// Clicking a hotspot with nothing to do yet still teaches the next step
+// (a first-time player pokes everything; every poke should answer).
+const EMPTY_MENU_HINTS = {
+  radiator: 'Something brass glints behind the pipes, out of finger reach. A reaching tool would help.',
+  bookshelf: 'Three spines are gilt differently, but the dark keeps their numbers. Light — or a moved shadow — could read them.',
+  stove: 'A teapot, steam, and a screwed-down grate. Steam writes on glass; screws want a driver.',
+  toolbox: 'Locked. A small brass key would fit — or a screwdriver, and six minutes of noise.',
+  floorboard: 'Boards and dust, nothing loose — yet. Shadows move when locks open; follow the next one.',
+  drawer: 'The drawer is open and empty. The law already took its price elsewhere.',
+  safe: 'The safe is open and empty. The chain in the wall is quiet, for now.',
+};
 
 export function drawActionMenu(ctx, state, ui) {
   const hotspot = HOTSPOT_BY_ID[ui.menuHotspot];
   if (!hotspot) return;
-  const actions = availableActions(state, hotspot.id);
-  const extra = [];
-  if (hotspot.id === 'drawer' && !state.flags.drawerOpen) extra.push({ id: 'open-keypad', label: 'Use the brass keypad…' });
-  if (hotspot.id === 'safe' && state.flags.paintingOpen && !state.flags.safeOpen) extra.push({ id: 'open-safe-dial', label: 'Turn the dial…' });
-  if (hotspot.id === 'door' && !state.flags.doorOpen) extra.push({ id: 'open-final-dial', label: 'Set the three door dials…' });
-  const rows = [...extra, ...actions.map((a) => ({ id: `action:${a.id}`, label: a.label }))];
+  const rows = menuRowsFor(state, hotspot.id);
   const [hx, hy, hw] = hotspot.rect;
   const w = 380;
   const h = 64 + Math.max(1, rows.length) * 40 + 12;
@@ -31,11 +48,16 @@ export function drawActionMenu(ctx, state, ui) {
   if (rows.length === 0) {
     ctx.fillStyle = PALETTE.textDim;
     ctx.font = FONTS.body;
-    wrapText(ctx, 'Nothing more to do here — for now. The room changes when locks open.', x + 18, y + 66, w - 36, 21);
+    wrapText(ctx, EMPTY_MENU_HINTS[hotspot.id]
+      ?? 'Nothing more to do here — for now. The room changes when locks open.',
+    x + 18, y + 66, w - 36, 21);
   }
   rows.forEach((row, i) => {
+    const focused = ui.focusMode === 'menu' && ui.menuCursor === i;
     drawButton(ctx, x + 14, y + 52 + i * 40, w - 28, 34, row.label, {
-      action: row.id, font: FONTS.bodySmall, fill: '#1d2f32',
+      action: row.id, font: FONTS.bodySmall,
+      fill: focused ? '#4a3410' : '#1d2f32',
+      edge: focused ? PALETTE.brassBright : PALETTE.brass,
     });
   });
 }
@@ -71,7 +93,7 @@ export function drawKeypadPanel(ctx, state, ui) {
     drawButton(ctx, kx, ky, 88, 48, key, { action: `keypad:${key}`, font: '700 24px Georgia, serif' });
   });
   drawButton(ctx, x + 36, y + h - 52, w - 72, 40,
-    `ENTER  (wrong = +${RIVAL_COSTS.wrongKeypad} min)`,
+    `ENTER  (wrong = +${wrongCodeCost(state, RIVAL_COSTS.wrongKeypad)} min)`,
     { action: 'keypad-enter', fill: '#4a3410', edge: PALETTE.candleGlow, font: FONTS.label });
   drawButton(ctx, x + w - 52, y + 12, 38, 30, '✕', { action: 'close-panel' });
 }
@@ -84,7 +106,10 @@ export function drawSafeDialPanel(ctx, state, ui) {
   ctx.fillText('DIAL SAFE', x + 28, y + 48);
   ctx.fillStyle = PALETTE.textDim;
   ctx.font = FONTS.bodySmall;
-  wrapText(ctx, 'Lock 2 of 3 — three stops, left, right, left. The shadow chose three volumes.', x + 28, y + 76, w - 56, 20);
+  wrapText(ctx, state.flags.drawerOpenedOnce
+    ? 'Lock 2 of 3 — three stops, left, right, left. The shadow chose three volumes.'
+    : 'Lock 2 of 3 — but the dial is chained until the drawer opens. Every lock, in its hour.',
+  x + 28, y + 76, w - 56, 20);
   const cx = x + w / 2;
   const cy = y + 268;
   ctx.fillStyle = PALETTE.bone;
@@ -141,7 +166,7 @@ export function drawSafeDialPanel(ctx, state, ui) {
   drawButton(ctx, x + 28, y + h - 72, 120, 44, '◀ TURN', { action: 'dial:-1', font: FONTS.label });
   drawButton(ctx, x + 160, y + h - 72, 120, 44, 'TURN ▶', { action: 'dial:1', font: FONTS.label });
   drawButton(ctx, x + 292, y + h - 72, 120, 44,
-    ui.dialStops.length < 2 ? 'SET STOP' : `TRY IT (+${RIVAL_COSTS.wrongDial})`,
+    ui.dialStops.length < 2 ? 'SET STOP' : `TRY IT (+${wrongCodeCost(state, RIVAL_COSTS.wrongDial)})`,
     { action: 'dial-set', fill: '#4a3410', edge: PALETTE.candleGlow, font: FONTS.label });
   drawButton(ctx, x + w - 52, y + 12, 38, 30, '✕', { action: 'close-panel' });
 }
@@ -154,7 +179,10 @@ export function drawFinalDialPanel(ctx, state, ui) {
   ctx.fillText('THE CHAINED DOOR', x + 28, y + 48);
   ctx.fillStyle = PALETTE.textDim;
   ctx.font = FONTS.bodySmall;
-  wrapText(ctx, 'Lock 3 of 3 — no keyhole, no written code. The door remembers the hours you earned, in the order you earned them.', x + 28, y + 76, w - 56, 20);
+  wrapText(ctx, state.flags.drawerOpenedOnce && state.flags.safeOpen
+    ? 'Lock 3 of 3 — no keyhole, no written code. The door remembers the hours you earned, in the order you earned them.'
+    : 'Lock 3 of 3 — frozen for now. The chain loosens only for hours already earned: drawer, then safe.',
+  x + 28, y + 76, w - 56, 20);
   ctx.fillStyle = PALETTE.bone;
   ctx.font = 'italic 17px Georgia, serif';
   ctx.fillText(hoursEarnedLine(state), x + 28, y + 140);
@@ -182,14 +210,14 @@ export function drawFinalDialPanel(ctx, state, ui) {
     ctx.textAlign = 'left';
   });
   drawButton(ctx, x + 90, y + h - 64, w - 180, 46,
-    `SLIDE THE BOLT  (wrong = +${RIVAL_COSTS.wrongFinalDial} min)`,
+    `SLIDE THE BOLT  (wrong = +${wrongCodeCost(state, RIVAL_COSTS.wrongFinalDial)} min)`,
     { action: 'final-enter', fill: '#4a3410', edge: PALETTE.candleGlow, font: FONTS.label });
   drawButton(ctx, x + w - 52, y + 12, 38, 30, '✕', { action: 'close-panel' });
 }
 
-export function drawJournalPanel(ctx, state) {
+export function drawJournalPanel(ctx, state, ui) {
   // Offset right so the hour shadow and the bookshelf it lights stay visible.
-  const x = 438; const y = 116; const w = 812; const h = 548;
+  const x = 438; const y = 108; const w = 812; const h = 556;
   panel(ctx, x, y, w, h, 'rgba(24,20,14,0.95)');
   ctx.fillStyle = PALETTE.brassBright;
   ctx.font = FONTS.headlineSmall;
@@ -197,25 +225,35 @@ export function drawJournalPanel(ctx, state) {
   ctx.fillStyle = PALETTE.bone;
   ctx.font = 'italic 16px Georgia, serif';
   ctx.fillText(hoursEarnedLine(state), x + 30, y + 74);
-  const entries = journalEntries(state);
+  // Paged eight at a time, each clue in full — never cut mid-sentence.
+  const { page, pages, entries } = journalPage(state, ui?.journalPage ?? 0);
   if (entries.length === 0) {
     ctx.fillStyle = PALETTE.textDim;
     ctx.font = FONTS.body;
-    ctx.fillText('Nothing yet. Read the desk note. Count the room.', x + 30, y + 116);
+    ctx.fillText('Nothing yet. Read the desk note. Count the room.', x + 30, y + 124);
   }
   const colW = (w - 90) / 2;
-  entries.slice(-14).forEach((entry, i) => {
+  entries.forEach((entry, i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
     const ex = x + 30 + col * (colW + 30);
-    const ey = y + 108 + row * 62;
+    const ey = y + 112 + row * 98;
     ctx.fillStyle = PALETTE.candleGlow;
     ctx.font = '700 15px Georgia, serif';
     ctx.fillText(entry.title, ex, ey);
     ctx.fillStyle = PALETTE.textMain;
     ctx.font = '13.5px Georgia, serif';
-    wrapText(ctx, entry.text, ex, ey + 19, colW, 17, 2);
+    wrapText(ctx, entry.text, ex, ey + 20, colW, 17, 4);
   });
+  drawButton(ctx, x + 30, y + h - 46, 120, 32, '◀ PREV',
+    { action: 'journal-page:-1', font: FONTS.labelSmall, disabled: page === 0 });
+  ctx.fillStyle = PALETTE.textDim;
+  ctx.font = FONTS.labelSmall;
+  ctx.textAlign = 'center';
+  ctx.fillText(`PAGE ${page + 1} / ${pages} · ${state.clues.length} CLUES`, x + w / 2, y + h - 26);
+  ctx.textAlign = 'left';
+  drawButton(ctx, x + w - 150, y + h - 46, 120, 32, 'NEXT ▶',
+    { action: 'journal-page:1', font: FONTS.labelSmall, disabled: page >= pages - 1 });
   drawButton(ctx, x + w - 52, y + 12, 38, 30, '✕', { action: 'close-panel' });
 }
 
@@ -236,9 +274,9 @@ export function drawHelpPanel(ctx) {
     'The Ninth Hour is the rival: wrong codes, hints and brute',
     'force feed its minute hand. At 60 minutes, the tenth chime.',
     '',
-    'Keys: 0-9 keypad · H hint (when stuck) · I journal ·',
-    'Esc close · Enter confirm · P pause · M mute · R restart.',
-    'Click two inventory tools to combine them.',
+    'Mouse: click the room, menus, tools. Click two tools to combine.',
+    'Keys: Tab + Enter explore · [ ] tools · 0-9 keypad · H hint ·',
+    'I journal (← → pages) · Esc close · P pause · M mute · R restart.',
   ];
   ctx.fillStyle = PALETTE.textMain;
   ctx.font = FONTS.body;
@@ -275,16 +313,19 @@ export function drawEndingPanel(ctx, state) {
     { action: 'restart', fill: '#4a3410', edge: PALETTE.candleGlow, font: FONTS.label });
 }
 
-export function drawPausePanel(ctx) {
+export function drawPausePanel(ctx, ui) {
   ctx.fillStyle = 'rgba(6,12,14,0.66)';
   ctx.fillRect(0, 88, 1280, 600);
-  panel(ctx, 490, 300, 300, 170);
+  panel(ctx, 470, 290, 340, 190);
   ctx.fillStyle = PALETTE.bone;
   ctx.font = FONTS.headlineSmall;
   ctx.textAlign = 'center';
-  ctx.fillText('PAUSED', 640, 362);
+  ctx.fillText('PAUSED', 640, 348);
   ctx.font = FONTS.bodySmall;
   ctx.fillStyle = PALETTE.textDim;
-  ctx.fillText('The Ninth Hour waits. Press P to resume.', 640, 392);
+  ctx.fillText('The Ninth Hour waits.', 640, 376);
   ctx.textAlign = 'left';
+  drawButton(ctx, 500, 396, 130, 38, 'RESUME [P]', { action: 'resume', font: FONTS.labelSmall });
+  drawButton(ctx, 650, 396, 130, 38, ui?.restartArmed ? 'RESTART?' : 'RESTART [R]',
+    { action: 'restart', font: FONTS.labelSmall, edge: ui?.restartArmed ? PALETTE.rivalRedBright : PALETTE.brass });
 }

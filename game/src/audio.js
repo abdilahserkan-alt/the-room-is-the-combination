@@ -4,7 +4,6 @@ let ctx = null;
 let muted = false;
 
 export function setMuted(value) { muted = value; }
-export function isMuted() { return muted; }
 
 function ensureContext() {
   if (!ctx) {

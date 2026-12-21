@@ -15,12 +15,15 @@ import {
   drawFireplace, drawDeskAndDrawer, drawStoveAndWashstand,
   drawPlantToolboxRadiator, drawRugFloorboardCatGlobe, drawHourShadow,
 } from './render-room-front.js';
-import { drawHeader, drawBottomBar, drawHoverLabel } from './render-ui.js';
+import { drawHeader, drawBottomBar, drawHoverLabel, drawFocusFrame } from './render-ui.js';
 import { drawAtmosphere, drawContactShadows } from './render-atmosphere.js';
 import {
   drawActionMenu, drawKeypadPanel, drawSafeDialPanel, drawFinalDialPanel,
   drawJournalPanel, drawHelpPanel, drawEndingPanel, drawPausePanel,
 } from './render-panels.js';
+import { ITEMS } from './content-items.js';
+import { cycleHotspot, cycleItem, moveMenuCursor, activateFocus } from './focus.js';
+import { journalPageCount } from './journal.js';
 import { attachInput } from './input.js';
 import { sounds, setMuted } from './audio.js';
 import { stageShot } from './shots.js';
@@ -39,6 +42,10 @@ const game = {
     panel: null, menuHotspot: null, selectedItem: null,
     keypadEntry: '', dialValue: 0, dialStops: [], finalStops: [0, 0, 0],
     hoverLabel: null, mouseX: 0, mouseY: 0, paused: false, muted: false,
+    // keyboard-only play: Tab cycles room hotspots, arrows walk menus,
+    // [ ] cycles inventory tools; focusMode says which Enter will act on
+    focusMode: null, focusHotspot: null, menuCursor: 0, focusItem: 0,
+    journalPage: 0, restartArmed: false,
     time: 0, shotMode: false,
     // animation clocks (all in ui.time ms): panel slide-in, hour-hand and
     // shadow sweep when a lock opens, drawer slide, chain fall, dial spin
@@ -62,9 +69,16 @@ const game = {
     // Clicking the safe through a shut painting means the painting.
     if (hotspotId === 'safe' && !this.state.flags.paintingOpen) hotspotId = 'painting';
     this.ui.menuHotspot = hotspotId;
+    this.ui.menuCursor = 0;
     this.setPanel('menu');
     sounds.click();
   },
+
+  // Keyboard-only play lives in focus.js; these are its entry points.
+  cycleHotspot(direction) { cycleHotspot(this, direction); },
+  cycleItem(direction) { cycleItem(this, direction); },
+  moveMenuCursor(direction) { moveMenuCursor(this, direction); },
+  activateFocus() { activateFocus(this); },
 
   togglePause() {
     if (!this.state.ending) this.ui.paused = !this.ui.paused;
@@ -110,25 +124,71 @@ const game = {
     } else {
       sounds.click();
     }
+    // A spent tool (the candle burned behind the portrait) must not stay
+    // selected and poison the next combination attempt.
+    if (this.ui.selectedItem && !this.state.items.includes(this.ui.selectedItem)) {
+      this.ui.selectedItem = null;
+    }
+    if (this.ui.focusItem >= this.state.items.length) {
+      this.ui.focusItem = Math.max(0, this.state.items.length - 1);
+    }
     this.idleMs = 0;
   },
 
   dispatch(action) {
     const ui = this.ui;
-    if (action === 'close-panel') { this.setPanel(null); ui.menuHotspot = null; return; }
+    if (action === 'close-panel') {
+      this.setPanel(null);
+      ui.menuHotspot = null;
+      if (ui.focusMode === 'menu') ui.focusMode = ui.focusHotspot ? 'room' : null;
+      return;
+    }
     if (action === 'restart') {
+      // One stray R or click never wipes a run: arm first, confirm second.
+      // After an ending there is nothing to lose, so it is immediate.
+      if (!this.state.ending && !ui.restartArmed) {
+        ui.restartArmed = true;
+        this.state = {
+          ...this.state,
+          message: 'Restart the ninth hour? Press RESTART again to confirm — anything else keeps playing.',
+          messageKind: 'info',
+        };
+        sounds.click();
+        return;
+      }
       this.state = createInitialState();
       Object.assign(ui, {
-        panel: null, menuHotspot: null, selectedItem: null,
+        panel: null, menuHotspot: null, selectedItem: null, restartArmed: false,
         keypadEntry: '', dialStops: [], dialValue: 0, finalStops: [0, 0, 0], paused: false,
+        journalPage: 0, focusMode: null, focusHotspot: null, menuCursor: 0, focusItem: 0,
         hourFrom: 6, hourAnimStart: -9999, drawerAnimStart: -9999, chainAnimStart: -9999,
       });
       sounds.click();
       return;
     }
+    ui.restartArmed = false;
     if (action === 'mute') { ui.muted = !ui.muted; setMuted(ui.muted); return; }
-    if (ui.paused) return;
-    if (action === 'journal') { this.setPanel(ui.panel === 'journal' ? null : 'journal'); sounds.click(); return; }
+    if (action === 'resume') { ui.paused = false; sounds.click(); return; }
+    if (ui.paused) {
+      this.state = { ...this.state, message: 'Paused — the Ninth Hour waits. Press P or RESUME.', messageKind: 'info' };
+      return;
+    }
+    if (this.state.ending) return; // the ending card owns the room now
+    if (action.startsWith('journal-page:')) {
+      const delta = Number(action.slice('journal-page:'.length));
+      ui.journalPage = Math.max(0, Math.min(ui.journalPage + delta, journalPageCount(this.state) - 1));
+      sounds.click();
+      return;
+    }
+    if (action === 'journal') {
+      if (ui.panel === 'journal') this.setPanel(null);
+      else {
+        ui.journalPage = journalPageCount(this.state) - 1; // newest clues first
+        this.setPanel('journal');
+      }
+      sounds.click();
+      return;
+    }
     if (action === 'help') { this.setPanel(ui.panel === 'help' ? null : 'help'); sounds.click(); return; }
     if (action === 'hint') { this.runAction('take-hint'); return; }
     if (action === 'force-chain') { this.runAction('force-chain'); sounds.chain(); return; }
@@ -145,6 +205,12 @@ const game = {
       const itemId = action.slice('item:'.length);
       if (!ui.selectedItem) {
         ui.selectedItem = itemId;
+        const item = ITEMS[itemId];
+        this.state = {
+          ...this.state,
+          message: `${item.name}: ${item.blurb} Pick a second tool to combine, or click it again to put it down.`,
+          messageKind: 'info',
+        };
         sounds.click();
       } else if (ui.selectedItem === itemId) {
         ui.selectedItem = null;
@@ -153,7 +219,11 @@ const game = {
         ui.selectedItem = null;
         if (combo) { this.runAction(combo.id); sounds.combine(); }
         else {
-          this.state = { ...this.state, message: 'Those two do not combine — yet. Try tools that share a purpose.', messageKind: 'info' };
+          this.state = {
+            ...this.state,
+            message: 'Those two do not combine — yet. Try tools that share a purpose: light, reach, measure, wind.',
+            messageKind: 'info',
+          };
           sounds.lockRefuse();
         }
       }
@@ -268,23 +338,29 @@ function render() {
   drawAtmosphere(ctx, state, ui.time, ui.reducedMotion);
   drawHeader(ctx, state, ui);
   drawBottomBar(ctx, state, ui);
-  // panels slide up and fade in over ~220ms (instant with reduced motion);
-  // button hit-boxes stay at their final resting place
+  drawFocusFrame(ctx, ui);
+  // Panels slide up and fade in over ~220ms (instant with reduced
+  // motion). The button registry gets the same vertical offset as the
+  // canvas translation, so hit-boxes ride the animation and a fast
+  // click lands on the button the player actually sees.
   const panelProgress = ui.reducedMotion || ui.panelSince === undefined
     ? 1 : Math.min(1, (ui.time - ui.panelSince) / 220);
   const panelEase = 1 - Math.pow(1 - panelProgress, 3);
+  const panelOffsetY = (1 - panelEase) * 18;
   ctx.save();
   ctx.globalAlpha = 0.25 + 0.75 * panelEase;
-  ctx.translate(0, (1 - panelEase) * 18);
+  ctx.translate(0, panelOffsetY);
+  buttonRegistry.offsetY = panelOffsetY;
   if (ui.panel === 'menu') drawActionMenu(ctx, state, ui);
   else if (ui.panel === 'keypad') drawKeypadPanel(ctx, state, ui);
   else if (ui.panel === 'safe-dial') drawSafeDialPanel(ctx, state, ui);
   else if (ui.panel === 'final-dial') drawFinalDialPanel(ctx, state, ui);
-  else if (ui.panel === 'journal') drawJournalPanel(ctx, state);
+  else if (ui.panel === 'journal') drawJournalPanel(ctx, state, ui);
   else if (ui.panel === 'help') drawHelpPanel(ctx);
+  buttonRegistry.offsetY = 0;
   ctx.restore();
   if (state.ending) drawEndingPanel(ctx, state);
-  if (ui.paused) drawPausePanel(ctx);
+  if (ui.paused) drawPausePanel(ctx, ui);
   drawHoverLabel(ctx, ui);
   const status = document.getElementById('status');
   if (status && status.textContent !== state.message) status.textContent = state.message;
