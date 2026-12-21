@@ -35,7 +35,10 @@ export function stageShot(shotName) {
     panel: null, menuHotspot: null, selectedItem: null,
     keypadEntry: '', dialValue: 0, dialStops: [], finalStops: [7, 8, 0],
     hoverLabel: null, mouseX: 0, mouseY: 0, paused: false, muted: true,
-    time: 4200, shotMode: true,
+    time: 4200, shotMode: true, reducedMotion: false,
+    panelSince: 0, hourFrom: 9, hourAnimStart: 0,
+    drawerAnimStart: 0, chainAnimStart: 0,
+    dialAnimFrom: 0, dialAnimStart: 0, finalAnimStart: 0, keypadAnimStart: 0,
   };
   let state = createInitialState();
   if (shotName === 'cover') {

@@ -16,6 +16,7 @@ import {
   drawPlantToolboxRadiator, drawRugFloorboardCatGlobe, drawHourShadow,
 } from './render-room-front.js';
 import { drawHeader, drawBottomBar, drawHoverLabel } from './render-ui.js';
+import { drawAtmosphere, drawContactShadows } from './render-atmosphere.js';
 import {
   drawActionMenu, drawKeypadPanel, drawSafeDialPanel, drawFinalDialPanel,
   drawJournalPanel, drawHelpPanel, drawEndingPanel, drawPausePanel,
@@ -39,15 +40,29 @@ const game = {
     keypadEntry: '', dialValue: 0, dialStops: [], finalStops: [0, 0, 0],
     hoverLabel: null, mouseX: 0, mouseY: 0, paused: false, muted: false,
     time: 0, shotMode: false,
+    // animation clocks (all in ui.time ms): panel slide-in, hour-hand and
+    // shadow sweep when a lock opens, drawer slide, chain fall, dial spin
+    panelSince: -9999, hourFrom: 6, hourAnimStart: -9999,
+    drawerAnimStart: -9999, chainAnimStart: -9999,
+    dialAnimFrom: 0, dialAnimStart: -9999, finalAnimStart: -9999,
+    keypadAnimStart: -9999,
+    reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
   },
   idleMs: 0,
   finalCursor: 0,
+
+  setPanel(panel) {
+    if (this.ui.panel !== panel) {
+      this.ui.panel = panel;
+      this.ui.panelSince = this.ui.time;
+    }
+  },
 
   openHotspot(hotspotId) {
     // Clicking the safe through a shut painting means the painting.
     if (hotspotId === 'safe' && !this.state.flags.paintingOpen) hotspotId = 'painting';
     this.ui.menuHotspot = hotspotId;
-    this.ui.panel = 'menu';
+    this.setPanel('menu');
     sounds.click();
   },
 
@@ -56,11 +71,14 @@ const game = {
   },
 
   setDialValue(value) {
+    this.ui.dialAnimFrom = this.ui.dialValue;
+    this.ui.dialAnimStart = this.ui.time;
     this.ui.dialValue = value;
     sounds.dialTurn();
   },
 
   cycleFinalStop(digit) {
+    this.ui.finalAnimStart = this.ui.time;
     this.ui.finalStops[this.finalCursor] = digit;
     this.finalCursor = (this.finalCursor + 1) % 3;
     sounds.dialTurn();
@@ -69,6 +87,16 @@ const game = {
   runAction(actionId, payload = null) {
     const before = this.state;
     this.state = applyAction(this.state, actionId, payload);
+    if (this.state.hour > before.hour) {
+      this.ui.hourFrom = before.hour;
+      this.ui.hourAnimStart = this.ui.time;
+    }
+    if (this.state.flags.drawerOpen && !before.flags.drawerOpen) {
+      this.ui.drawerAnimStart = this.ui.time;
+    }
+    if (this.state.flags.doorOpen && !before.flags.doorOpen) {
+      this.ui.chainAnimStart = this.ui.time;
+    }
     if (this.state.ending && !before.ending) {
       if (this.state.ending === 'tenth-chime') sounds.chime();
       else sounds.lockOpen();
@@ -87,27 +115,28 @@ const game = {
 
   dispatch(action) {
     const ui = this.ui;
-    if (action === 'close-panel') { ui.panel = null; ui.menuHotspot = null; return; }
+    if (action === 'close-panel') { this.setPanel(null); ui.menuHotspot = null; return; }
     if (action === 'restart') {
       this.state = createInitialState();
       Object.assign(ui, {
         panel: null, menuHotspot: null, selectedItem: null,
         keypadEntry: '', dialStops: [], dialValue: 0, finalStops: [0, 0, 0], paused: false,
+        hourFrom: 6, hourAnimStart: -9999, drawerAnimStart: -9999, chainAnimStart: -9999,
       });
       sounds.click();
       return;
     }
     if (action === 'mute') { ui.muted = !ui.muted; setMuted(ui.muted); return; }
     if (ui.paused) return;
-    if (action === 'journal') { ui.panel = ui.panel === 'journal' ? null : 'journal'; sounds.click(); return; }
-    if (action === 'help') { ui.panel = ui.panel === 'help' ? null : 'help'; sounds.click(); return; }
+    if (action === 'journal') { this.setPanel(ui.panel === 'journal' ? null : 'journal'); sounds.click(); return; }
+    if (action === 'help') { this.setPanel(ui.panel === 'help' ? null : 'help'); sounds.click(); return; }
     if (action === 'hint') { this.runAction('take-hint'); return; }
     if (action === 'force-chain') { this.runAction('force-chain'); sounds.chain(); return; }
-    if (action === 'open-keypad') { ui.panel = 'keypad'; ui.keypadEntry = ''; sounds.click(); return; }
-    if (action === 'open-safe-dial') { ui.panel = 'safe-dial'; ui.dialStops = []; ui.dialValue = 0; sounds.click(); return; }
-    if (action === 'open-final-dial') { ui.panel = 'final-dial'; this.finalCursor = 0; sounds.click(); return; }
+    if (action === 'open-keypad') { this.setPanel('keypad'); ui.keypadEntry = ''; sounds.click(); return; }
+    if (action === 'open-safe-dial') { this.setPanel('safe-dial'); ui.dialStops = []; ui.dialValue = 0; sounds.click(); return; }
+    if (action === 'open-final-dial') { this.setPanel('final-dial'); this.finalCursor = 0; sounds.click(); return; }
     if (action.startsWith('action:')) {
-      ui.panel = null;
+      this.setPanel(null);
       ui.menuHotspot = null;
       this.runAction(action.slice('action:'.length));
       return;
@@ -135,6 +164,7 @@ const game = {
       if (key === 'C') ui.keypadEntry = '';
       else if (key === '⌫') ui.keypadEntry = ui.keypadEntry.slice(0, -1);
       else if (ui.keypadEntry.length < 3) ui.keypadEntry += key;
+      ui.keypadAnimStart = ui.time;
       sounds.keypad(key);
       return;
     }
@@ -146,11 +176,13 @@ const game = {
       const entered = ui.keypadEntry;
       ui.keypadEntry = '';
       this.runAction('enter-drawer-code', entered);
-      if (this.state.flags.drawerOpen) ui.panel = null;
+      if (this.state.flags.drawerOpen) this.setPanel(null);
       return;
     }
     if (action.startsWith('dial:')) {
       const delta = Number(action.slice('dial:'.length));
+      ui.dialAnimFrom = ui.dialValue;
+      ui.dialAnimStart = ui.time;
       ui.dialValue = (ui.dialValue + delta + 10) % 10;
       sounds.dialTurn();
       return;
@@ -163,20 +195,21 @@ const game = {
         const stops = [...ui.dialStops, ui.dialValue];
         ui.dialStops = [];
         this.runAction('enter-safe-dial', stops);
-        if (this.state.flags.safeOpen) ui.panel = null;
+        if (this.state.flags.safeOpen) this.setPanel(null);
       }
       return;
     }
     if (action.startsWith('final:')) {
       const [, index, delta] = action.split(':');
       const i = Number(index);
+      ui.finalAnimStart = ui.time;
       ui.finalStops[i] = (ui.finalStops[i] + Number(delta) + 10) % 10;
       sounds.dialTurn();
       return;
     }
     if (action === 'final-enter') {
       this.runAction('enter-final-dial', [...ui.finalStops]);
-      if (this.state.flags.doorOpen) ui.panel = null;
+      if (this.state.flags.doorOpen) this.setPanel(null);
     }
   },
 };
@@ -217,28 +250,39 @@ function render() {
   const { state, ui } = game;
   buttonRegistry.buttons = [];
   drawWallsAndFloor(ctx);
+  drawContactShadows(ctx);
   drawStormWindow(ctx, state, ui.time);
   drawCalendarAndKeys(ctx, state);
   drawBookshelf(ctx, state);
   drawWorkbench(ctx, state, ui.time);
-  drawGreatClock(ctx, state, ui.time);
+  drawGreatClock(ctx, state, ui.time, ui);
   drawPaintingAndSafe(ctx, state);
   drawCoatStand(ctx);
-  drawChainedDoor(ctx, state);
+  drawChainedDoor(ctx, state, ui);
   drawFireplace(ctx, state, ui.time);
-  drawDeskAndDrawer(ctx, state);
+  drawDeskAndDrawer(ctx, state, ui);
   drawStoveAndWashstand(ctx, state, ui.time);
   drawPlantToolboxRadiator(ctx, state, ui.time);
   drawRugFloorboardCatGlobe(ctx, state, ui.time);
-  drawHourShadow(ctx, state, ui.time);
+  drawHourShadow(ctx, state, ui.time, ui);
+  drawAtmosphere(ctx, state, ui.time, ui.reducedMotion);
   drawHeader(ctx, state, ui);
   drawBottomBar(ctx, state, ui);
+  // panels slide up and fade in over ~220ms (instant with reduced motion);
+  // button hit-boxes stay at their final resting place
+  const panelProgress = ui.reducedMotion || ui.panelSince === undefined
+    ? 1 : Math.min(1, (ui.time - ui.panelSince) / 220);
+  const panelEase = 1 - Math.pow(1 - panelProgress, 3);
+  ctx.save();
+  ctx.globalAlpha = 0.25 + 0.75 * panelEase;
+  ctx.translate(0, (1 - panelEase) * 18);
   if (ui.panel === 'menu') drawActionMenu(ctx, state, ui);
   else if (ui.panel === 'keypad') drawKeypadPanel(ctx, state, ui);
   else if (ui.panel === 'safe-dial') drawSafeDialPanel(ctx, state, ui);
   else if (ui.panel === 'final-dial') drawFinalDialPanel(ctx, state, ui);
   else if (ui.panel === 'journal') drawJournalPanel(ctx, state);
   else if (ui.panel === 'help') drawHelpPanel(ctx);
+  ctx.restore();
   if (state.ending) drawEndingPanel(ctx, state);
   if (ui.paused) drawPausePanel(ctx);
   drawHoverLabel(ctx, ui);

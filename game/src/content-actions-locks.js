@@ -27,11 +27,25 @@ export const LOCK_ACTIONS = [
     },
   },
   {
-    id: 'read-spines-candle', hotspot: 'bookshelf', step: true, label: 'Read the spines by candle + lens',
-    requires: { items: ['lit-candle', 'lens'], notFlags: ['spinesRead'] },
+    id: 'read-spines-candle', hotspot: 'bookshelf', step: true, label: 'Read the spines by candlelight',
+    requires: { items: ['lit-candle'], notFlags: ['spinesRead'] },
     effects: {
       flags: ['spinesRead'], clues: ['spines-by-candle', 'safe-dial'], progress: true,
-      message: 'Candle and lens pick out three spines from the dark: II, V, VIII. Two — five — eight.',
+      message: 'Candlelight picks out three spines from the dark, gilt catching the flame: II, V, VIII. Two — five — eight. The candle still burns — keep it that way.',
+    },
+  },
+  {
+    // The costly shortcut, offered in plain sight: burn the only lit candle
+    // behind the portrait and the numerals painted into its backdrop glow
+    // through the canvas — the safe's stops, before the drawer even opens.
+    // The price is real: no candle left for the spines or the deed's ink.
+    id: 'backlight-portrait', hotspot: 'painting', step: true,
+    label: 'Burn the lit candle behind the portrait (candle spent)',
+    requires: { items: ['lit-candle'], notFlags: ['spinesRead', 'candleSpentOnPortrait'] },
+    effects: {
+      flags: ['spinesRead', 'candleSpentOnPortrait'], consumeItems: ['lit-candle'],
+      clues: ['portrait-candle', 'safe-dial'], progress: true,
+      message: 'You hold the flame behind the canvas until it dies. Through the paint, three numerals glow: II, V, VIII — the safe\'s stops, bought with your only light. The candle is spent; the dark keeps the rest.',
     },
   },
   {

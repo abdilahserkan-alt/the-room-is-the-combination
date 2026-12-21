@@ -1,7 +1,7 @@
 // The engine: one pure transition function for every action in the room.
 // The browser UI, the screenshot staging, and the solver test all call
 // applyAction, so what the solver proves is exactly what the player can do.
-import { cloneState, addItem, learnClue, hasItem } from './state.js';
+import { cloneState, addItem, removeItem, learnClue, hasItem } from './state.js';
 import { ROOM_ACTIONS } from './content-actions-room.js';
 import { LOCK_ACTIONS } from './content-actions-locks.js';
 import { ESCAPE_ACTIONS } from './content-actions-escape.js';
@@ -36,6 +36,9 @@ function applyEffects(state, effects = {}) {
   for (const flag of effects.flags ?? []) state.flags[flag] = true;
   for (const flag of effects.clearFlags ?? []) delete state.flags[flag];
   for (const item of effects.items ?? []) addItem(state, item);
+  // Costly choices spend a tool for good (the candle burned behind the
+  // portrait is gone — no candlelit spines, no deed ink afterwards).
+  for (const item of effects.consumeItems ?? []) removeItem(state, item);
   for (const clue of effects.clues ?? []) learnClue(state, clue);
   if (effects.message) {
     state.message = effects.message;

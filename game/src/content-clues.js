@@ -72,6 +72,12 @@ export const CLUES = {
     text: 'By candle and lens, three spines stand out from the shelf\'s dark: '
       + 'volumes II, V, and VIII. Two — five — eight.',
   },
+  'portrait-candle': {
+    title: 'Numerals Through Canvas',
+    text: 'Burned behind the portrait, the candle lit what the painter hid in '
+      + 'the backdrop: II, V, VIII glowing through canvas — and then the '
+      + 'flame died, and the room kept its other secrets in the dark.',
+  },
   'safe-dial': {
     title: 'The Safe\'s Three Stops',
     text: 'The dial safe wants three stops, left, right, left: 2 — 5 — 8, '

@@ -9,6 +9,7 @@ import { rivalFraction, rivalLabel, RIVAL_COSTS } from './rival.js';
 import { hintAvailable, STUCK_THRESHOLD } from './hints.js';
 import { breadthStrip } from './content-counts.js';
 import { drawGear } from './render-props.js';
+import { drawItemIcon } from './render-icons.js';
 
 export function drawHeader(ctx, state, ui) {
   ctx.fillStyle = '#0d1a1c';
@@ -74,20 +75,31 @@ export function drawBottomBar(ctx, state, ui) {
     const sx = 16 + i * (slot + gap);
     const sy = 744;
     const selected = ui.selectedItem === itemId;
+    // slot well with a soft inner shadow, the tool itself drawn as an
+    // object, and its name on a tiny brass label strip underneath
     roundedRect(ctx, sx, sy, slot, slot, 7);
-    ctx.fillStyle = selected ? '#4a3a14' : '#1d2f32';
+    const well = ctx.createLinearGradient(sx, sy, sx, sy + slot);
+    well.addColorStop(0, selected ? '#5a4718' : '#16262a');
+    well.addColorStop(1, selected ? '#4a3a14' : '#22383c');
+    ctx.fillStyle = well;
     ctx.fill();
     ctx.strokeStyle = selected ? PALETTE.brassBright : PALETTE.brassDark;
     ctx.lineWidth = selected ? 3 : 1.5;
     ctx.stroke();
-    ctx.fillStyle = PALETTE.brassBright;
-    ctx.font = '700 16px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(ITEMS[itemId].glyph, sx + slot / 2, sy + 22);
-    ctx.fillStyle = PALETTE.textDim;
+    if (selected) {
+      ctx.strokeStyle = 'rgba(238,210,122,0.45)';
+      ctx.lineWidth = 5;
+      roundedRect(ctx, sx - 2, sy - 2, slot + 4, slot + 4, 9);
+      ctx.stroke();
+    }
+    drawItemIcon(ctx, itemId, sx + slot / 2, sy + 19, ui.time);
+    ctx.fillStyle = 'rgba(10,18,20,0.72)';
+    ctx.fillRect(sx + 3, sy + slot - 13, slot - 6, 10);
+    ctx.fillStyle = selected ? PALETTE.brassBright : PALETTE.textDim;
     ctx.font = '700 8.5px Verdana, sans-serif';
+    ctx.textAlign = 'center';
     const short = ITEMS[itemId].name.split(' ').slice(-1)[0].toUpperCase().slice(0, 7);
-    ctx.fillText(short, sx + slot / 2, sy + 38);
+    ctx.fillText(short, sx + slot / 2, sy + slot - 5);
     ctx.textAlign = 'left';
     registerButton(sx, sy, slot, slot, `item:${itemId}`, ITEMS[itemId].name);
   });

@@ -21,10 +21,14 @@ opens. Hints only unlock when you are genuinely stuck — and they cost time.
 
 ## Content (counted from the game data, verified by tests)
 
-- 3 chained locks · 52 clue steps · 22 hotspots · 16 tools
-- 8 inventory combinations · 27 journal clues · 5 endings
-- 130 total content units, solvability proven by a BFS solver over the
+- 3 chained locks · 53 clue steps · 22 hotspots · 16 tools
+- 8 inventory combinations · 28 journal clues · 5 endings
+- 132 total content units, solvability proven by a BFS solver over the
   exact engine the player uses (`node tools/test-solver.mjs`)
+- Costly choices in plain sight: hints and brute force feed the rival,
+  forcing the toolbox costs 6 minutes, and burning your only lit candle
+  behind the portrait reveals the safe's stops through the canvas — at
+  the price of every other use that candle had.
 
 ## How to play
 
@@ -41,15 +45,20 @@ or run `node serve.ts` and visit http://localhost:8080.
 ```sh
 node tools/test-solver.mjs    # solvability, endings, clue ordering, the law
 node tools/test-content.mjs   # offline, file discipline, screenshot specs
+node tools/playtest.mjs       # real mouse+keyboard playthrough in headless Chromium
+node tools/render-shots.mjs   # re-render the 4 screenshots from staged states
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts   # build dossier.json
 ```
 
 ## Structure
 
-`game/src/` holds 28 single-purpose modules: pure puzzle logic (state,
+`game/src/` holds 33 single-purpose modules: pure puzzle logic (state,
 engine, locks, inventory, hints, endings, rival, solver) fully separated
-from procedural canvas rendering (room back/front/door, UI, panels) and
-WebAudio sound. The solver and the browser share one transition function,
+from procedural canvas rendering (room back/front/door, the portrait,
+hearth, washstand, inventory icons, atmosphere, UI, panels) and WebAudio
+sound. Panels slide in, the hour hand and its shadow sweep when a lock
+opens, the drawer slides, the chain falls — all honouring
+`prefers-reduced-motion`. The solver and the browser share one transition function,
 so what the test proves is exactly what the player can do.
 
 MIT licensed. Built for make.fun; screenshots in `screenshots/` are staged

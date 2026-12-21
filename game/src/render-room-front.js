@@ -2,67 +2,40 @@
 // its brass keypad drawer, stove, washstand, plant, toolbox, radiator, rug,
 // floorboard, cat, globe — plus the hour hand's shadow, which is a clue.
 import { PALETTE, FONTS } from './palette.js';
-import { drawCandleStub, drawSteamCurl } from './render-props.js';
+import { drawSteamCurl } from './render-props.js';
 import { nameplate, seededRandom } from './draw-helpers.js';
 import { HOTSPOT_BY_ID } from './content-hotspots.js';
-import { shadowTarget } from './rival.js';
+import { shadowTarget, SHADOW_TARGETS } from './rival.js';
+import { drawWashstand } from './render-washstand.js';
+export { drawFireplace } from './render-hearth.js';
 
 function rectOf(id) { return HOTSPOT_BY_ID[id].rect; }
 function has(state, item) { return state.items.includes(item); }
 
-export function drawFireplace(ctx, state, time) {
-  const [x, y, w, h] = rectOf('fireplace');
-  ctx.fillStyle = '#4a2c28';
-  ctx.fillRect(x, y + 26, w, h - 26);
-  ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-  ctx.lineWidth = 2;
-  for (let row = 0; row < 6; row++) {
-    ctx.beginPath();
-    ctx.moveTo(x, y + 52 + row * 24);
-    ctx.lineTo(x + w, y + 52 + row * 24);
-    ctx.stroke();
-  }
-  ctx.fillStyle = '#160f0c';
-  ctx.beginPath();
-  ctx.moveTo(x + 34, y + h);
-  ctx.lineTo(x + 34, y + 92);
-  ctx.quadraticCurveTo(x + w / 2, y + 52, x + w - 34, y + 92);
-  ctx.lineTo(x + w - 34, y + h);
-  ctx.closePath();
-  ctx.fill();
-  // fire
-  const rand = seededRandom(9);
-  for (let i = 0; i < 7; i++) {
-    const fx = x + 52 + rand() * (w - 104);
-    const fh = 34 + rand() * 30 + Math.sin(time * 0.01 + i * 2) * 5;
-    ctx.fillStyle = i % 2 ? 'rgba(255,140,50,0.85)' : 'rgba(255,190,80,0.9)';
-    ctx.beginPath();
-    ctx.ellipse(fx, y + h - fh / 2 - 4, 11, fh / 2, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // mantel + nine candle stubs, exactly nine
-  ctx.fillStyle = '#3a2a1a';
-  ctx.fillRect(x - 8, y + 14, w + 16, 14);
-  for (let i = 0; i < 9; i++) {
-    const cx = x + 18 + i * ((w - 36) / 8);
-    const height = 34 - i * 2.4;
-    drawCandleStub(ctx, cx, y + 14, height, false, time);
-  }
-  ctx.fillStyle = 'rgba(13,26,28,0.85)';
-  ctx.fillRect(x + w / 2 - 36, y + 34, 72, 17);
-  ctx.fillStyle = PALETTE.brassBright;
-  ctx.font = FONTS.labelSmall;
-  ctx.fillText('9 CANDLES', x + w / 2 - 28, y + 47);
-}
-
-export function drawDeskAndDrawer(ctx, state) {
+export function drawDeskAndDrawer(ctx, state, ui = null) {
   const [x, y, w, h] = rectOf('desk');
   const [dx, dy, dw, dh] = rectOf('drawer');
   // desk body
-  ctx.fillStyle = '#3a2a1a';
+  const deskWood = ctx.createLinearGradient(x, y, x, y + h);
+  deskWood.addColorStop(0, '#46331f');
+  deskWood.addColorStop(1, '#2c1e12');
+  ctx.fillStyle = deskWood;
   ctx.fillRect(x, y + 26, w, h - 26);
-  ctx.fillStyle = '#54402a';
+  // wood grain across the desk front
+  ctx.strokeStyle = 'rgba(20,12,6,0.35)';
+  ctx.lineWidth = 1.4;
+  const grainRand = seededRandom(71);
+  for (let i = 0; i < 9; i++) {
+    const gy = y + 38 + i * 12 + grainRand() * 5;
+    ctx.beginPath();
+    ctx.moveTo(x + 6, gy);
+    ctx.bezierCurveTo(x + w * 0.3, gy + 3, x + w * 0.7, gy - 3, x + w - 6, gy + 1);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#5d4630';
   ctx.fillRect(x - 8, y + 14, w + 16, 16);
+  ctx.fillStyle = 'rgba(255,214,150,0.16)';
+  ctx.fillRect(x - 8, y + 14, w + 16, 3);
   ctx.fillStyle = '#2c1e12';
   ctx.fillRect(x + 14, y + h - 26, 16, 26);
   ctx.fillRect(x + w - 30, y + h - 26, 16, 26);
@@ -93,17 +66,31 @@ export function drawDeskAndDrawer(ctx, state) {
     ctx.fillStyle = PALETTE.bone;
     ctx.fillRect(x + 262, y + 6, 26, 6);
   }
-  // drawer front with brass keypad
-  ctx.fillStyle = state.flags.drawerOpen ? '#160f0c' : '#46331f';
-  ctx.fillRect(dx, dy, dw, dh);
+  // drawer front with brass keypad; when open it slides toward the player
+  let slide = 0;
+  if (state.flags.drawerOpen) {
+    slide = 16;
+    if (ui && !ui.reducedMotion && ui.drawerAnimStart !== undefined) {
+      const progress = Math.min(1, (ui.time - ui.drawerAnimStart) / 650);
+      slide = 16 * (1 - Math.pow(1 - progress, 3));
+    }
+  }
+  if (slide > 0) {
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(dx + 4, dy + dh - 2, dw, 12); // shadow under the slid drawer
+    ctx.fillStyle = '#241a10';
+    ctx.fillRect(dx, dy + slide * 0.55, dw, dh - slide * 0.55); // drawer box sides
+  }
+  ctx.fillStyle = state.flags.drawerOpen ? '#1e150c' : '#46331f';
+  ctx.fillRect(dx, dy + slide, dw, dh);
   ctx.strokeStyle = PALETTE.brass;
   ctx.lineWidth = 2.5;
-  ctx.strokeRect(dx, dy, dw, dh);
+  ctx.strokeRect(dx, dy + slide, dw, dh);
   if (state.flags.drawerOpen) {
     ctx.fillStyle = PALETTE.brassBright;
     ctx.font = FONTS.label;
     ctx.textAlign = 'center';
-    ctx.fillText(state.flags.drawerEmptied ? 'DRAWER — EMPTY' : 'DRAWER OPEN!', dx + dw / 2, dy + dh / 2 + 4);
+    ctx.fillText(state.flags.drawerEmptied ? 'DRAWER — EMPTY' : 'DRAWER OPEN!', dx + dw / 2, dy + slide + dh / 2 + 4);
     ctx.textAlign = 'left';
   } else {
     // keypad grid
@@ -165,19 +152,7 @@ export function drawStoveAndWashstand(ctx, state, time) {
     }
   }
   const [wx, wy, ww, wh] = rectOf('washstand');
-  ctx.fillStyle = '#3a2a1a';
-  ctx.fillRect(wx + 8, wy + 52, ww - 16, wh - 52);
-  ctx.fillStyle = '#d9e2e0';
-  ctx.beginPath(); ctx.ellipse(wx + ww / 2, wy + 48, 44, 15, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#7fb5ad';
-  ctx.beginPath(); ctx.ellipse(wx + ww / 2, wy + 46, 36, 11, 0, 0, Math.PI * 2); ctx.fill();
-  if (!has(state, 'mirror')) {
-    ctx.fillStyle = '#b8d4d0';
-    ctx.beginPath(); ctx.ellipse(wx + ww / 2, wy + 16, 17, 22, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = PALETTE.brass;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-  }
+  drawWashstand(ctx, state, wx, wy, ww, wh, time);
 }
 
 export function drawPlantToolboxRadiator(ctx, state, time) {
@@ -207,18 +182,50 @@ export function drawPlantToolboxRadiator(ctx, state, time) {
   ctx.strokeStyle = '#2c1e12';
   ctx.lineWidth = 5;
   ctx.beginPath(); ctx.arc(tx + tw / 2, ty + 10, 20, Math.PI, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.fillRect(tx + 14, ty + 8, 9, th - 8);
+  ctx.fillRect(tx + tw - 23, ty + 8, 9, th - 8);
+  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  ctx.fillRect(tx, ty + 24, tw, 4);
+  ctx.fillStyle = '#c8ccd2';
+  for (const [rvx, rvy] of [[tx + 7, ty + 30], [tx + tw - 7, ty + 30], [tx + 7, ty + th - 9], [tx + tw - 7, ty + th - 9]]) {
+    ctx.beginPath(); ctx.arc(rvx, rvy, 2.6, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.fillStyle = PALETTE.brass;
   ctx.fillRect(tx + tw / 2 - 8, ty + 22, 16, 18);
+  ctx.fillStyle = '#241a10';
+  ctx.beginPath(); ctx.arc(tx + tw / 2, ty + 29, 3.4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillRect(tx + tw / 2 - 1.6, ty + 29, 3.2, 7);
   if (state.flags.toolboxOpen) {
     ctx.fillStyle = PALETTE.brassBright;
     ctx.font = FONTS.labelSmall;
     ctx.fillText('OPEN', tx + tw / 2 - 16, ty + th + 14);
   }
   const [rx, ry, rw, rh] = rectOf('radiator');
-  ctx.fillStyle = '#3d4a4d';
-  for (let i = 0; i < 8; i++) ctx.fillRect(rx + 6 + i * ((rw - 12) / 8), ry + 8, 13, rh - 16);
+  for (let i = 0; i < 8; i++) {
+    const colX = rx + 6 + i * ((rw - 12) / 8);
+    const colGrad = ctx.createLinearGradient(colX, ry, colX + 14, ry);
+    colGrad.addColorStop(0, '#2c383b');
+    colGrad.addColorStop(0.42, '#5a6d70');
+    colGrad.addColorStop(0.62, '#43565a');
+    colGrad.addColorStop(1, '#232e30');
+    ctx.fillStyle = colGrad;
+    ctx.beginPath();
+    ctx.roundRect(colX, ry + 8, 14, rh - 16, 6);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,170,90,0.13)'; // firelight on the iron
+    ctx.fillRect(colX + 2, ry + 12, 3, rh - 24);
+  }
+  ctx.fillStyle = '#334145';
   ctx.fillRect(rx, ry + 4, rw, 8);
   ctx.fillRect(rx, ry + rh - 12, rw, 8);
+  ctx.strokeStyle = PALETTE.brassDark;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(rx + rw - 4, ry + 16, 8, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(rx + rw - 12, ry + 16); ctx.lineTo(rx + rw + 4, ry + 16);
+  ctx.moveTo(rx + rw - 4, ry + 8); ctx.lineTo(rx + rw - 4, ry + 24);
+  ctx.stroke();
   if (!has(state, 'brass-key')) {
     const glint = 0.55 + Math.sin(time * 0.006) * 0.45;
     ctx.fillStyle = `rgba(238,210,122,${glint})`;
@@ -233,6 +240,24 @@ export function drawRugFloorboardCatGlobe(ctx, state, time) {
   ctx.strokeStyle = PALETTE.rugGold;
   ctx.lineWidth = 3;
   ctx.strokeRect(x + 8, y + 6, w - 16, h - 12);
+  ctx.strokeStyle = 'rgba(169,126,63,0.5)';
+  ctx.lineWidth = 1.6;
+  for (let dx = x + 34; dx < x + w - 20; dx += 34) {
+    if (Math.abs(dx - (x + w / 2)) < 44) continue;
+    ctx.beginPath();
+    ctx.moveTo(dx, y + 14);
+    ctx.lineTo(dx + 11, y + h / 2);
+    ctx.lineTo(dx, y + h - 14);
+    ctx.lineTo(dx - 11, y + h / 2);
+    ctx.closePath();
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(217,201,163,0.65)';
+  ctx.lineWidth = 2;
+  for (let fy = y + 6; fy < y + h - 4; fy += 7) {
+    ctx.beginPath(); ctx.moveTo(x - 9, fy); ctx.lineTo(x, fy + 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + w, fy + 2); ctx.lineTo(x + w + 9, fy); ctx.stroke();
+  }
   // woven clock motif: hands at seven, eight, nine
   const cx = x + w / 2;
   const cy = y + h / 2;
@@ -304,19 +329,29 @@ export function drawRugFloorboardCatGlobe(ctx, state, time) {
 
 // The hour hand's shadow: a dark wedge from the clock face to whatever the
 // room is pointing at this hour, with a brass ring on the target.
-export function drawHourShadow(ctx, state, time) {
+export function drawHourShadow(ctx, state, time, ui = null) {
   const target = shadowTarget(state);
   const [tx, ty, tw, th] = HOTSPOT_BY_ID[target.hotspot].rect;
   const clockCx = 630;
   const clockCy = 214;
   const targetCx = tx + tw / 2;
   const targetCy = ty + th / 2;
-  const angle = Math.atan2(targetCy - clockCy, targetCx - clockCx);
+  let angle = Math.atan2(targetCy - clockCy, targetCx - clockCx);
+  // when a lock winds the clock, the shadow SWEEPS across the room to its
+  // new target with the hour hand, instead of jumping
+  if (ui && ui.hourFrom !== undefined && ui.hourFrom !== state.hour && !ui.reducedMotion) {
+    const prev = SHADOW_TARGETS[ui.hourFrom] ?? target;
+    const [px, py, pw, ph] = HOTSPOT_BY_ID[prev.hotspot].rect;
+    const prevAngle = Math.atan2(py + ph / 2 - clockCy, px + pw / 2 - clockCx);
+    const progress = Math.min(1, (ui.time - ui.hourAnimStart) / 1100);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    angle = prevAngle + (angle - prevAngle) * eased;
+  }
   const spread = 0.16;
   const length = Math.hypot(targetCx - clockCx, targetCy - clockCy) + 60;
   ctx.fillStyle = PALETTE.shadowHand;
   ctx.beginPath();
-  ctx.moveTo(clockCx, clockCy);
+  ctx.moveTo(clockCx + Math.cos(angle) * 84, clockCy + Math.sin(angle) * 84);
   ctx.lineTo(clockCx + Math.cos(angle - spread) * length, clockCy + Math.sin(angle - spread) * length);
   ctx.lineTo(clockCx + Math.cos(angle + spread) * length, clockCy + Math.sin(angle + spread) * length);
   ctx.closePath();

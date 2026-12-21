@@ -57,7 +57,9 @@ export function drawKeypadPanel(ctx, state, ui) {
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.fillStyle = PALETTE.brassBright;
-  ctx.font = '700 40px "Courier New", monospace';
+  const keyPop = ui.reducedMotion || ui.keypadAnimStart === undefined
+    ? 0 : Math.max(0, 1 - (ui.time - ui.keypadAnimStart) / 180);
+  ctx.font = `700 ${40 + keyPop * 7}px "Courier New", monospace`;
   ctx.textAlign = 'center';
   const shown = (ui.keypadEntry + '___').slice(0, 3).split('').join(' ');
   ctx.fillText(shown, x + w / 2, y + 164);
@@ -101,7 +103,17 @@ export function drawSafeDialPanel(ctx, state, ui) {
     ctx.fillText(String(n), nx, ny + 10);
     ctx.textAlign = 'left';
   }
-  const pointerAngle = (ui.dialValue / 10) * Math.PI * 2 - Math.PI / 2;
+  // the pointer spins to its new stop (shortest way round, ease-out)
+  let shownDial = ui.dialValue;
+  if (!ui.reducedMotion && ui.dialAnimStart !== undefined && ui.dialAnimFrom !== ui.dialValue) {
+    const progress = Math.min(1, (ui.time - ui.dialAnimStart) / 260);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    let diff = ui.dialValue - ui.dialAnimFrom;
+    if (diff > 5) diff -= 10;
+    if (diff < -5) diff += 10;
+    shownDial = ui.dialAnimFrom + diff * eased;
+  }
+  const pointerAngle = (shownDial / 10) * Math.PI * 2 - Math.PI / 2;
   ctx.strokeStyle = PALETTE.rivalRed;
   ctx.lineWidth = 5;
   ctx.beginPath();
@@ -110,6 +122,15 @@ export function drawSafeDialPanel(ctx, state, ui) {
   ctx.stroke();
   ctx.fillStyle = PALETTE.brass;
   ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = PALETTE.brassDark;
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 4; i++) {
+    const a = pointerAngle + (i / 4) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 8, cy + Math.sin(a) * 8);
+    ctx.lineTo(cx + Math.cos(a) * 12, cy + Math.sin(a) * 12);
+    ctx.stroke();
+  }
   // stops so far
   ctx.fillStyle = PALETTE.bone;
   ctx.font = '700 30px "Courier New", monospace';
@@ -146,7 +167,9 @@ export function drawFinalDialPanel(ctx, state, ui) {
     ctx.lineWidth = 6;
     ctx.stroke();
     ctx.fillStyle = PALETTE.ink;
-    ctx.font = '700 52px Georgia, serif';
+    const finalPop = ui.reducedMotion || ui.finalAnimStart === undefined
+      ? 0 : Math.max(0, 1 - (ui.time - ui.finalAnimStart) / 220);
+    ctx.font = `700 ${52 + finalPop * 10}px Georgia, serif`;
     ctx.textAlign = 'center';
     ctx.fillText(String(value), cx, cy + 18);
     ctx.textAlign = 'left';

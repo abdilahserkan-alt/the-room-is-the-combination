@@ -6,6 +6,7 @@ import { PALETTE, FONTS } from './palette.js';
 import { drawGear, drawKey, drawBookSpine } from './render-props.js';
 import { nameplate, seededRandom } from './draw-helpers.js';
 import { HOTSPOT_BY_ID } from './content-hotspots.js';
+import { drawPortrait } from './render-portrait.js';
 
 function rectOf(id) { return HOTSPOT_BY_ID[id].rect; }
 
@@ -189,7 +190,7 @@ export function drawWorkbench(ctx, state, time) {
   ctx.fillRect(x + w - 18, y + h - 6, 10, 18);
 }
 
-export function drawGreatClock(ctx, state, time) {
+export function drawGreatClock(ctx, state, time, ui = null) {
   const [x, y, w, h] = rectOf('clock');
   const cx = x + w / 2;
   // case
@@ -231,8 +232,16 @@ export function drawGreatClock(ctx, state, time) {
   ctx.moveTo(cx, fy);
   ctx.lineTo(cx + Math.cos(minuteAngle) * (fr - 30), fy + Math.sin(minuteAngle) * (fr - 30));
   ctx.stroke();
-  // hour hand
-  const hourAngle = ((state.hour % 12) / 12) * Math.PI * 2 - Math.PI / 2;
+  // hour hand — when a lock opens it SWEEPS to the new hour (ease-out over
+  // ~1.1s) instead of teleporting; ui.hourFrom/hourAnimStart carry the move
+  let shownHour = state.hour;
+  if (ui && ui.hourFrom !== undefined && ui.hourFrom !== state.hour && !ui.reducedMotion) {
+    const progress = Math.min(1, (ui.time - ui.hourAnimStart) / 1100);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    shownHour = ui.hourFrom + (state.hour - ui.hourFrom) * eased;
+    if (progress >= 1) ui.hourFrom = state.hour;
+  }
+  const hourAngle = ((shownHour % 12) / 12) * Math.PI * 2 - Math.PI / 2;
   ctx.strokeStyle = PALETTE.ink;
   ctx.lineWidth = 8;
   ctx.beginPath();
@@ -298,48 +307,14 @@ export function drawPaintingAndSafe(ctx, state) {
     ctx.beginPath(); ctx.arc(dcx, dcy, 7, 0, Math.PI * 2); ctx.fill();
   }
   if (!state.flags.paintingOpen) {
-    // the woman in teal, holding a watch stopped at nine
-    ctx.fillStyle = '#1c2f33';
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = PALETTE.brass;
-    ctx.lineWidth = 8;
-    ctx.strokeRect(x + 4, y + 4, w - 8, h - 8);
-    const cx = x + w / 2;
-    ctx.fillStyle = '#e3c9a8';
-    ctx.beginPath(); ctx.arc(cx, y + 62, 26, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#2a1c12';
-    ctx.beginPath(); ctx.arc(cx, y + 50, 27, Math.PI, Math.PI * 2); ctx.fill();
-    ctx.fillRect(cx - 27, y + 48, 10, 44);
-    ctx.fillRect(cx + 17, y + 48, 10, 44);
-    ctx.fillStyle = '#1c1710';
-    ctx.beginPath(); ctx.arc(cx - 9, y + 62, 2.6, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(cx + 9, y + 62, 2.6, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#8a4a3a';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.arc(cx, y + 74, 7, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
-    ctx.fillStyle = '#1f6f6a';
-    ctx.beginPath();
-    ctx.moveTo(cx - 20, y + 92);
-    ctx.lineTo(cx + 20, y + 92);
-    ctx.lineTo(cx + 52, y + h - 14);
-    ctx.lineTo(cx - 52, y + h - 14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#e3c9a8';
-    ctx.lineWidth = 9;
-    ctx.beginPath(); ctx.moveTo(cx + 18, y + 104); ctx.lineTo(cx + 46, y + 132); ctx.stroke();
-    ctx.fillStyle = PALETTE.bone;
-    ctx.beginPath(); ctx.arc(cx + 50, y + 142, 13, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = PALETTE.brass;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.strokeStyle = PALETTE.ink;
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(cx + 50, y + 142); ctx.lineTo(cx + 41, y + 142); ctx.stroke();
+    // the clockmaker's wife, painted in layers (render-portrait.js); the
+    // canvas glows with hidden numerals once a candle has been burned
+    // behind it — the costly backlight choice, visible in the room
+    drawPortrait(ctx, x, y, w, h, state.flags.candleSpentOnPortrait ? 1 : 0);
     if (state.flags.paintingRelocked) {
-      nameplate(ctx, cx, y + h + 8, 'PAINTING — RE-LOCKED!');
+      nameplate(ctx, x + w / 2, y + h + 8, 'PAINTING — RE-LOCKED!');
     } else {
-      nameplate(ctx, cx, y + h + 8, 'THE PAINTING');
+      nameplate(ctx, x + w / 2, y + h + 8, 'THE PAINTING');
     }
   } else {
     nameplate(ctx, x + w / 2, y + h + 8, 'DIAL SAFE — 3 STOPS');
