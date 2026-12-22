@@ -15,6 +15,8 @@ const COVER_PATH = [
   'enter-drawer-code', // painting re-locks: the law, visible
   'loot-drawer', 'search-coat', 'take-candle', 'light-candle',
   'dig-plant', 'take-mirror', 'examine-rug',
+  // the three witnesses counted: chalk ring around IX in the cover
+  'examine-calendar', 'examine-painting', 'examine-cat', 'count-three-nines',
 ];
 
 const KEYPAD_PATH = [
@@ -23,8 +25,7 @@ const KEYPAD_PATH = [
 ];
 
 const DIAL_PATH = [
-  ...COVER_PATH, 'pry-painting-latch', 'read-spines-shadow',
-  'steam-mirror', 'examine-calendar', 'examine-cat',
+  ...COVER_PATH, 'pry-painting-latch', 'read-spines-shadow', 'steam-mirror',
 ];
 
 const FINAL_PATH = [
@@ -43,7 +44,8 @@ export function stageShot(shotName) {
     journalPage: 0, restartArmed: false,
     time: 4200, shotMode: true, reducedMotion: false,
     panelSince: 0, hourFrom: 9, hourAnimStart: 0,
-    drawerAnimStart: 0, chainAnimStart: 0,
+    drawerAnimStart: 0, drawerCloseAnimStart: -9999, chainAnimStart: 0,
+    paintingAnimStart: -9999, paintingAnimFrom: null,
     dialAnimFrom: 0, dialAnimStart: 0, finalAnimStart: 0, keypadAnimStart: 0,
   };
   let state = createInitialState();

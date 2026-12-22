@@ -2,7 +2,7 @@
 // rival named with its deadline, the objective, inventory, the two costly
 // options (hint, force the chain), and the counted breadth strip.
 import { PALETTE, FONTS } from './palette.js';
-import { drawButton, panel, registerButton, roundedRect, wrapText } from './draw-helpers.js';
+import { drawButton, panel, registerButton, roundedRect, wrapText, buttonRegistry } from './draw-helpers.js';
 import { ITEMS } from './content-items.js';
 import { currentStage, STAGE_OBJECTIVES } from './state.js';
 import { rivalFraction, rivalLabel, RIVAL_COSTS, hintCost } from './rival.js';
@@ -23,31 +23,62 @@ export function drawHeader(ctx, state, ui) {
   ctx.font = FONTS.headline;
   ctx.fillText('THE ROOM IS THE COMBINATION', 74, 42);
   ctx.fillStyle = PALETTE.brassBright;
-  ctx.font = 'italic 700 19px Georgia, serif';
-  ctx.fillText('Every lock you open re-locks another.', 76, 70);
-  ctx.fillStyle = PALETTE.textDim;
-  ctx.font = FONTS.bodySmall;
-  ctx.fillText(STAGE_OBJECTIVES[currentStage(state)], 520, 70);
+  ctx.font = 'italic 700 21px Georgia, serif';
+  ctx.fillText('Every lock you open re-locks another.', 76, 71);
+  // Three lock pips, filled as each hour is earned, so the 3-lock chain
+  // reads in the header of every shot — even when a panel covers a lock.
+  const lockDone = [state.flags.drawerOpenedOnce, state.flags.safeOpen, state.flags.doorOpen];
+  lockDone.forEach((done, i) => {
+    const px = 452 + i * 21;
+    ctx.beginPath(); ctx.arc(px, 64, 8, 0, Math.PI * 2);
+    ctx.fillStyle = done ? PALETTE.goodGreen : '#24383b';
+    ctx.fill();
+    ctx.strokeStyle = done ? PALETTE.goodGreen : PALETTE.brass;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = done ? '#10240f' : PALETTE.brassBright;
+    ctx.font = '700 10px Verdana, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(i + 1), px, 68);
+    ctx.textAlign = 'left';
+  });
+  ctx.fillStyle = PALETTE.bone;
+  ctx.font = '700 14px Georgia, serif';
+  ctx.fillText(STAGE_OBJECTIVES[currentStage(state)], 508, 69);
 
-  // rival box: the Ninth Hour, named, with its deadline meter
+  // rival box: the Ninth Hour, named, with its deadline meter. The
+  // thick, ticked meter and red title keep the rival's silhouette and
+  // deadline legible at thumbnail size, not just its name.
   const rx = 896;
   panel(ctx, rx, 8, 368, 72, 'rgba(46,16,14,0.92)');
   ctx.fillStyle = PALETTE.rivalRedBright;
-  ctx.font = '700 21px Georgia, serif';
-  ctx.fillText('RIVAL: THE NINTH HOUR', rx + 16, 34);
+  ctx.font = '700 23px Georgia, serif';
+  ctx.fillText('RIVAL: THE NINTH HOUR', rx + 16, 33);
   ctx.fillStyle = PALETTE.bone;
   ctx.font = FONTS.bodySmall;
   // A wound pocket watch counts the rival exactly, in the open.
   const watchNote = state.flags.watchWound ? ` · watch ${state.rivalMinutes}/60` : '';
-  ctx.fillText(`Escape before the tenth chime — ${rivalLabel(state)}${watchNote}`, rx + 16, 54);
+  ctx.fillText(`Escape before the tenth chime — ${rivalLabel(state)}${watchNote}`, rx + 16, 52);
   ctx.fillStyle = '#3a1a16';
-  roundedRect(ctx, rx + 16, 62, 336, 10, 5);
+  roundedRect(ctx, rx + 16, 59, 336, 14, 6);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(255,107,87,0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
   ctx.fillStyle = PALETTE.rivalRed;
   const frac = rivalFraction(state);
   if (frac > 0) {
-    roundedRect(ctx, rx + 16, 62, Math.max(10, 336 * frac), 10, 5);
+    roundedRect(ctx, rx + 16, 59, Math.max(12, 336 * frac), 14, 6);
     ctx.fill();
+  }
+  // quarter ticks: 15 / 30 / 45 minutes toward the tenth chime
+  ctx.strokeStyle = 'rgba(232,220,192,0.65)';
+  ctx.lineWidth = 2;
+  for (const q of [0.25, 0.5, 0.75]) {
+    ctx.beginPath();
+    ctx.moveTo(rx + 16 + 336 * q, 59);
+    ctx.lineTo(rx + 16 + 336 * q, 73);
+    ctx.stroke();
   }
 }
 
@@ -68,13 +99,23 @@ export function drawBottomBar(ctx, state, ui) {
   wrapText(ctx, state.message, 16, 708, 804, 19, 2);
 
   // inventory slots
-  ctx.fillStyle = PALETTE.textDim;
-  ctx.font = FONTS.labelSmall;
-  ctx.fillText('INVENTORY', 16, 742);
-  // breadth strip, counted from content — never hand-typed
   ctx.fillStyle = PALETTE.brassBright;
-  ctx.font = '700 13px "Trebuchet MS", Verdana, sans-serif';
-  ctx.fillText(breadthStrip(), 104, 742);
+  ctx.font = FONTS.label;
+  ctx.fillText('INVENTORY', 16, 742);
+  // Breadth strip, counted from content — never hand-typed. On a dark
+  // brass-edged pill at 14px so the six numbers survive the thumbnail
+  // without reaching the hint/force buttons at x=836.
+  ctx.font = '700 14px "Trebuchet MS", Verdana, sans-serif';
+  const strip = breadthStrip();
+  const stripW = ctx.measureText(strip).width;
+  roundedRect(ctx, 108, 726, stripW + 20, 22, 6);
+  ctx.fillStyle = '#171106';
+  ctx.fill();
+  ctx.strokeStyle = PALETTE.brass;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.brassBright;
+  ctx.fillText(strip, 118, 742);
   const slot = 44;
   const gap = 7;
   state.items.forEach((itemId, i) => {
@@ -89,8 +130,8 @@ export function drawBottomBar(ctx, state, ui) {
     well.addColorStop(1, selected ? '#4a3a14' : '#22383c');
     ctx.fillStyle = well;
     ctx.fill();
-    ctx.strokeStyle = selected ? PALETTE.brassBright : PALETTE.brassDark;
-    ctx.lineWidth = selected ? 3 : 1.5;
+    ctx.strokeStyle = selected ? PALETTE.brassBright : PALETTE.brass;
+    ctx.lineWidth = selected ? 3 : 2;
     ctx.stroke();
     if (selected) {
       ctx.strokeStyle = 'rgba(238,210,122,0.45)';
@@ -99,14 +140,22 @@ export function drawBottomBar(ctx, state, ui) {
       ctx.stroke();
     }
     drawItemIcon(ctx, itemId, sx + slot / 2, sy + 18, ui.time);
-    ctx.fillStyle = 'rgba(10,18,20,0.72)';
-    ctx.fillRect(sx + 3, sy + slot - 13, slot - 6, 10);
-    ctx.fillStyle = selected ? PALETTE.brassBright : PALETTE.textDim;
-    ctx.font = '700 8.5px Verdana, sans-serif';
+    ctx.fillStyle = 'rgba(10,18,20,0.85)';
+    ctx.fillRect(sx + 2, sy + slot - 14, slot - 4, 12);
+    ctx.fillStyle = selected ? PALETTE.brassBright : PALETTE.bone;
+    ctx.font = '700 9.5px Verdana, sans-serif';
     ctx.textAlign = 'center';
     const short = ITEMS[itemId].name.split(' ').slice(-1)[0].toUpperCase().slice(0, 7);
     ctx.fillText(short, sx + slot / 2, sy + slot - 5);
     ctx.textAlign = 'left';
+    // mouse hover/press ring, same language as the buttons
+    if (buttonRegistry.hoverAction === `item:${itemId}`
+      || buttonRegistry.pressedAction === `item:${itemId}`) {
+      ctx.strokeStyle = PALETTE.bone;
+      ctx.lineWidth = buttonRegistry.pressedAction === `item:${itemId}` ? 3.5 : 2;
+      roundedRect(ctx, sx - 3, sy - 3, slot + 6, slot + 6, 9);
+      ctx.stroke();
+    }
     // keyboard focus ring ([ ] cycles tools, Enter selects/combines)
     if (ui.focusMode === 'item' && ui.focusItem === i) {
       ctx.strokeStyle = PALETTE.bone;

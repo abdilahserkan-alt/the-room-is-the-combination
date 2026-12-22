@@ -13,6 +13,20 @@ export { drawFireplace } from './render-hearth.js';
 function rectOf(id) { return HOTSPOT_BY_ID[id].rect; }
 function has(state, item) { return state.items.includes(item); }
 
+// Drawer travel in px: eases out open, accelerates shut when the law
+// re-locks it. Pure, so the QA test can pin both directions.
+export function drawerSlide(state, ui) {
+  if (!ui || ui.reducedMotion) return state.flags.drawerOpen ? 16 : 0;
+  if (state.flags.drawerOpen) {
+    if (ui.drawerAnimStart === undefined) return 16;
+    const progress = Math.min(1, (ui.time - ui.drawerAnimStart) / 650);
+    return 16 * (1 - Math.pow(1 - progress, 3));
+  }
+  if (ui.drawerCloseAnimStart === undefined) return 0;
+  const progress = Math.min(1, (ui.time - ui.drawerCloseAnimStart) / 420);
+  return progress >= 1 ? 0 : 16 * (1 - progress * progress);
+}
+
 export function drawDeskAndDrawer(ctx, state, ui = null) {
   const [x, y, w, h] = rectOf('desk');
   const [dx, dy, dw, dh] = rectOf('drawer');
@@ -67,15 +81,9 @@ export function drawDeskAndDrawer(ctx, state, ui = null) {
     ctx.fillStyle = PALETTE.bone;
     ctx.fillRect(x + 262, y + 6, 26, 6);
   }
-  // drawer front with brass keypad; when open it slides toward the player
-  let slide = 0;
-  if (state.flags.drawerOpen) {
-    slide = 16;
-    if (ui && !ui.reducedMotion && ui.drawerAnimStart !== undefined) {
-      const progress = Math.min(1, (ui.time - ui.drawerAnimStart) / 650);
-      slide = 16 * (1 - Math.pow(1 - progress, 3));
-    }
-  }
+  // drawer front with brass keypad; when open it slides toward the player,
+  // and when the safe re-locks it, it slams home just as visibly
+  const slide = drawerSlide(state, ui);
   if (slide > 0) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.fillRect(dx + 4, dy + dh - 2, dw, 12); // shadow under the slid drawer
@@ -89,31 +97,46 @@ export function drawDeskAndDrawer(ctx, state, ui = null) {
   ctx.strokeRect(dx, dy + slide, dw, dh);
   if (state.flags.drawerOpen) {
     ctx.fillStyle = PALETTE.brassBright;
-    ctx.font = FONTS.label;
-    ctx.textAlign = 'center';
-    ctx.fillText(state.flags.drawerEmptied ? 'DRAWER — EMPTY' : 'DRAWER OPEN!', dx + dw / 2, dy + slide + dh / 2 + 4);
-    ctx.textAlign = 'left';
-  } else {
-    // keypad grid
-    const kx = dx + dw - 58;
+    ctx.font = '700 15px "Trebuchet MS", Verdana, sans-serif';
+    ctx.fillText('DRAWER', dx + 14, dy + slide + 26);
+    ctx.fillText(state.flags.drawerEmptied ? '— EMPTY' : '— OPEN!', dx + 14, dy + slide + 46);
+    // The keypad stays visible on the open drawer — lock 1's mechanism
+    // must read in the cover shot, not only before it is solved.
+    const kx = dx + dw - 50;
     ctx.fillStyle = '#1c1710';
-    ctx.fillRect(kx, dy + 8, 48, dh - 16);
-    ctx.strokeStyle = PALETTE.brass;
-    ctx.strokeRect(kx, dy + 8, 48, dh - 16);
+    ctx.fillRect(kx, dy + slide + 9, 42, dh - 18);
+    ctx.strokeStyle = PALETTE.brassBright;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(kx, dy + slide + 9, 42, dh - 18);
     ctx.fillStyle = PALETTE.brassBright;
     for (let r = 0; r < 3; r++) {
       for (let c = 0; c < 3; c++) {
         ctx.beginPath();
-        ctx.arc(kx + 10 + c * 14, dy + 18 + r * 13, 4.2, 0, Math.PI * 2);
+        ctx.arc(kx + 9 + c * 12, dy + slide + 18 + r * 12, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else {
+    // keypad grid
+    const kx = dx + dw - 58;
+    ctx.fillStyle = '#1c1710';
+    ctx.fillRect(kx, dy + slide + 8, 48, dh - 16);
+    ctx.strokeStyle = PALETTE.brass;
+    ctx.strokeRect(kx, dy + slide + 8, 48, dh - 16);
+    ctx.fillStyle = PALETTE.brassBright;
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        ctx.beginPath();
+        ctx.arc(kx + 10 + c * 14, dy + slide + 18 + r * 13, 4.2, 0, Math.PI * 2);
         ctx.fill();
       }
     }
     ctx.fillStyle = PALETTE.bone;
-    ctx.font = FONTS.label;
-    ctx.fillText('KEYPAD', dx + 14, dy + 26);
-    ctx.font = FONTS.labelSmall;
-    ctx.fillStyle = PALETTE.textDim;
-    ctx.fillText(state.flags.drawerCodeKnown ? 'code: 7 · 4 · 9 ?' : 'count the room…', dx + 14, dy + 44);
+    ctx.font = '700 15px "Trebuchet MS", Verdana, sans-serif';
+    ctx.fillText('KEYPAD', dx + 14, dy + slide + 26);
+    ctx.font = '700 12.5px "Trebuchet MS", Verdana, sans-serif';
+    ctx.fillStyle = PALETTE.brassBright;
+    ctx.fillText(state.flags.drawerCodeKnown ? 'code: 7 · 4 · 9 ?' : 'count the room…', dx + 14, dy + slide + 45);
   }
   nameplate(ctx, dx + dw / 2, dy + dh + 8, 'LOCK 1 — KEYPAD DRAWER');
 }

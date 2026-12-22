@@ -123,6 +123,21 @@ export const LOCK_ACTIONS = [
     },
   },
   {
+    // The three-nines payoff: a player who counted the witnesses can
+    // foresee the door's whole combination after lock 1 — seven earned,
+    // nine witnessed, so the safe must earn eight between them. The door
+    // itself still refuses until eight is genuinely earned; understanding
+    // arrives early, the hour does not. The ordinary deduce-final route
+    // below needs no witnesses, so this layer can never soft-lock anyone.
+    id: 'foresee-final', hotspot: 'door', step: true,
+    label: 'Foresee: seven earned, nine witnessed — what between?',
+    requires: { flags: ['drawerOpenedOnce', 'ninesCounted'], notFlags: ['finalKnown'] },
+    effects: {
+      flags: ['finalKnown'], clues: ['final-combination'], progress: true,
+      message: 'Seven earned. Nine witnessed three times. The safe must earn eight between them: 7 — 8 — 9, foretold before the dial turns.',
+    },
+  },
+  {
     id: 'deduce-final', hotspot: 'door', step: true, label: 'Think: what does the door remember?',
     // drawerOpenedOnce: the safe has re-locked the drawer by now, and
     // thinking must not require re-opening it first.

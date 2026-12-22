@@ -66,7 +66,7 @@ export function currentStage(state) {
 export const STAGE_OBJECTIVES = {
   drawer: 'Lock 1 of 3 — the brass keypad on the desk drawer',
   safe: 'Lock 2 of 3 — the dial safe behind the painting',
-  door: 'Lock 3 of 3 — the chained door remembers the hours you earned',
+  door: 'Lock 3 of 3 — the door remembers the hours you earned',
   escape: 'The chain is off. Leave — or finish the clockmaker\'s work first',
   ended: 'The ninth hour has decided',
 };

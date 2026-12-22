@@ -30,7 +30,7 @@ export const PALETTE = {
 };
 
 export const FONTS = {
-  headline: '700 44px Georgia, "Times New Roman", serif',
+  headline: '700 46px Georgia, "Times New Roman", serif',
   headlineSmall: '700 30px Georgia, "Times New Roman", serif',
   title: '700 22px Georgia, "Times New Roman", serif',
   body: '16px Georgia, "Times New Roman", serif',

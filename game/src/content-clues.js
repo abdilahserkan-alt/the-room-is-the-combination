@@ -25,7 +25,8 @@ export const CLUES = {
   'calendar-circle': {
     title: 'The Circled Day',
     text: 'Calendar: today circled in red, annotated "she comes back at nine. '
-      + 'Be gone, or be hers." The six-o\'clock shadow points straight at it.',
+      + 'Be gone, or be hers." The six-o\'clock shadow points straight at it. '
+      + 'Nine, witnessed.',
   },
   'gears-counted': {
     title: 'Gears on the Workbench',
@@ -60,7 +61,7 @@ export const CLUES = {
   'portrait-woman': {
     title: 'The Woman in the Painting',
     text: 'A woman in a teal dress, holding a pocket watch stopped at nine. '
-      + 'Her eyes follow the clock, not you.',
+      + 'Her eyes follow the clock, not you. Nine, witnessed.',
   },
   'shadow-on-books': {
     title: 'Seven O\'Clock Shadow',
@@ -116,7 +117,7 @@ export const CLUES = {
   'cat-collar': {
     title: 'The Cat\'s Collar',
     text: 'The cat\'s tag reads: "NINE. Feed me at the chime." The cat is '
-      + 'asleep and entirely unbothered by your deadline.',
+      + 'asleep and entirely unbothered by your deadline. Nine, witnessed.',
   },
   'tide-window': {
     title: 'The Tide at the Window',
@@ -137,6 +138,12 @@ export const CLUES = {
     title: 'The Door Remembers',
     text: 'The chained door has three dials and no keyhole. It does not want a '
       + 'number you found. It wants the hours you earned, in the order you earned them.',
+  },
+  'three-nines': {
+    title: 'Three Witnesses to Nine',
+    text: 'She comes back at nine (calendar). Her watch stopped at nine '
+      + '(painting). "NINE. Feed me at the chime" (cat). Three witnesses, '
+      + 'one hour: the door\'s last dial is nine, told three times.',
   },
   'final-combination': {
     title: 'The Room Is the Combination',

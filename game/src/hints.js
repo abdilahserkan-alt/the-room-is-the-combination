@@ -19,7 +19,7 @@ export const HINT_TIERS = {
   ],
   door: [
     'The door has no keyhole and no written code. It remembers something you did.',
-    'When did each lock open? The drawer at seven. The safe at eight. What hour must you claim?',
+    'When did each lock open? Drawer seven, safe eight. The room witnesses nine three times — calendar, painting, cat.',
     'The combination is the hours you earned: 7 - 8 - 9.',
   ],
   escape: [

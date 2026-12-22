@@ -28,5 +28,7 @@ export function journalPage(state, page) {
 export function hoursEarnedLine(state) {
   const earned = state.locksOpenedAtHour;
   if (earned.length === 0) return 'Hours earned: none yet — the hand waits at six.';
-  return `Hours earned: ${earned.join(' · ')}${earned.length < 3 ? ' · ?' : ''}`;
+  const witnessed = state.flags.ninesCounted && earned.length < 3
+    ? ' · nine witnessed ×3' : '';
+  return `Hours earned: ${earned.join(' · ')}${earned.length < 3 ? ' · ?' : ''}${witnessed}`;
 }

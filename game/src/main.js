@@ -50,7 +50,8 @@ const game = {
     // animation clocks (all in ui.time ms): panel slide-in, hour-hand and
     // shadow sweep when a lock opens, drawer slide, chain fall, dial spin
     panelSince: -9999, hourFrom: 6, hourAnimStart: -9999,
-    drawerAnimStart: -9999, chainAnimStart: -9999,
+    drawerAnimStart: -9999, drawerCloseAnimStart: -9999, chainAnimStart: -9999,
+    paintingAnimStart: -9999, paintingAnimFrom: null,
     dialAnimFrom: 0, dialAnimStart: -9999, finalAnimStart: -9999,
     keypadAnimStart: -9999,
     reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
@@ -108,6 +109,16 @@ const game = {
     if (this.state.flags.drawerOpen && !before.flags.drawerOpen) {
       this.ui.drawerAnimStart = this.ui.time;
     }
+    // The law, felt: when a lock re-locks another compartment, that
+    // compartment visibly slams (painting swings shut, drawer slides
+    // home) instead of teleporting — the twist happens on screen.
+    if (!this.state.flags.drawerOpen && before.flags.drawerOpen) {
+      this.ui.drawerCloseAnimStart = this.ui.time;
+    }
+    if (this.state.flags.paintingOpen !== before.flags.paintingOpen) {
+      this.ui.paintingAnimStart = this.ui.time;
+      this.ui.paintingAnimFrom = before.flags.paintingOpen ? 'open' : 'shut';
+    }
     if (this.state.flags.doorOpen && !before.flags.doorOpen) {
       this.ui.chainAnimStart = this.ui.time;
     }
@@ -137,6 +148,7 @@ const game = {
 
   dispatch(action) {
     const ui = this.ui;
+    if (action === 'panel-body') return; // panel padding: heard, ignored
     if (action === 'close-panel') {
       this.setPanel(null);
       ui.menuHotspot = null;
@@ -162,6 +174,7 @@ const game = {
         keypadEntry: '', dialStops: [], dialValue: 0, finalStops: [0, 0, 0], paused: false,
         journalPage: 0, focusMode: null, focusHotspot: null, menuCursor: 0, focusItem: 0,
         hourFrom: 6, hourAnimStart: -9999, drawerAnimStart: -9999, chainAnimStart: -9999,
+        drawerCloseAnimStart: -9999, paintingAnimStart: -9999, paintingAnimFrom: null,
       });
       sounds.click();
       return;
@@ -326,7 +339,7 @@ function render() {
   drawBookshelf(ctx, state);
   drawWorkbench(ctx, state, ui.time);
   drawGreatClock(ctx, state, ui.time, ui);
-  drawPaintingAndSafe(ctx, state);
+  drawPaintingAndSafe(ctx, state, ui);
   drawCoatStand(ctx);
   drawChainedDoor(ctx, state, ui);
   drawFireplace(ctx, state, ui.time);

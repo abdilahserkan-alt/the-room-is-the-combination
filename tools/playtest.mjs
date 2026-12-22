@@ -14,8 +14,9 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { homedir } from 'node:os';
 import { createInitialState } from '../game/src/state.js';
-import { applyAction, availableActions } from '../game/src/engine.js';
+import { applyAction } from '../game/src/engine.js';
 import { HOTSPOT_BY_ID } from '../game/src/content-hotspots.js';
+import { menuRowsFor } from '../game/src/render-panels.js';
 
 const CHROME = process.env.CHROME_BIN
   ?? join(homedir(), '.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell');
@@ -130,11 +131,9 @@ async function screenshot(name) {
 // --- mirror state, only to predict menu row positions ---------------------
 let mirror = createInitialState();
 function menuRows(hotspotId) {
-  const extra = [];
-  if (hotspotId === 'drawer' && !mirror.flags.drawerOpen) extra.push('open-keypad');
-  if (hotspotId === 'safe' && mirror.flags.paintingOpen && !mirror.flags.safeOpen) extra.push('open-safe-dial');
-  if (hotspotId === 'door' && !mirror.flags.doorOpen) extra.push('open-final-dial');
-  return [...extra, ...availableActions(mirror, hotspotId).map((a) => a.id)];
+  // The renderer's own row list, so a new menu row can never silently
+  // shift every predicted click in this playtest.
+  return menuRowsFor(mirror, hotspotId).map((r) => r.id.replace(/^action:/, ''));
 }
 const CLICK_POINTS = {
   desk: [462, 566], drawer: [645, 511], workbench: [330, 560], keyhooks: [412, 174],
@@ -336,6 +335,62 @@ await clickLogical(1207, 779, 'RESTART button (arm)');
 await expectStatus('Press RESTART again', 'restart button arms first');
 await clickLogical(1207, 779, 'RESTART button (confirm)');
 await expectStatus('door clicked shut', 'restart button confirms');
+
+console.log('\n== RUN 4: three witnesses, panel body, hint, mouse-only locks ==');
+mirror = createInitialState(); // run 3 ended on a confirmed restart
+await clickHotspotAction('calendar', 'examine-calendar');
+await clickHotspotAction('painting', 'examine-painting');
+await clickHotspotAction('cat', 'examine-cat');
+await expectStatus('Nine, witnessed', 'three witnesses earned by clicks');
+await clickHotspotAction('clock', 'count-three-nines'); // extra clock row
+await expectStatus('last hour three times', 'clock menu extra row counts the nines');
+// Panel padding must not fall through to the rug behind the menu.
+await clickLogical(462, 566, 'hotspot desk');
+await clickLogical(460, 660, 'desk menu padding (over the rug)');
+await clickLogical(630, 551, 'menu row "read-desk-note" after padding click');
+mirror = applyAction(mirror, 'read-desk-note');
+await expectStatus('every lock you open', 'panel padding does not switch menus');
+// Mouse-only keypad: three wrong codes price the rival and unlock the hint.
+await clickHotspotAction('desk', 'take-letter-opener');
+await clickHotspotAction('drawer', 'open-keypad');
+const keyCenter = { 7: [880, 484], 4: [880, 428], 9: [1080, 484], 0: [980, 540] };
+for (let attempt = 0; attempt < 3; attempt++) {
+  for (let i = 0; i < 3; i++) await clickLogical(...keyCenter[0], 'keypad 0', 90);
+  await clickLogical(980, 588, 'keypad ENTER (wrong)', 140);
+  mirror = applyAction(mirror, 'enter-drawer-code', '000');
+}
+await expectStatus('rejects 000', 'mouse-only wrong codes refused');
+await clickLogical(940, 741, 'HINT button while stuck');
+mirror = applyAction(mirror, 'take-hint');
+await expectStatus('Hint (+4 min', 'hint unlocks when stuck, priced');
+for (const digit of '749') await clickLogical(...keyCenter[digit], `keypad ${digit}`, 90);
+await clickLogical(980, 588, 'keypad ENTER (749)', 200);
+mirror = applyAction(mirror, 'enter-drawer-code', '749');
+await expectStatus('hand jumps to SEVEN', 'mouse-only keypad opens the drawer');
+await screenshot('16-mouse-keypad-open.png');
+await clickHotspotAction('painting', 'pry-painting-latch');
+await expectStatus('latch sighs', 're-locked painting pried (mouse run)');
+await clickHotspotAction('safe', 'open-safe-dial');
+for (const stop of [2, 5, 8]) {
+  const turns = stop - (stop === 2 ? 0 : [2, 5][[5, 8].indexOf(stop)]);
+  for (let i = 0; i < turns; i++) await clickLogical(980, 580, 'dial TURN ▶', 70);
+  await clickLogical(1112, 580, 'dial SET STOP', 140);
+}
+mirror = applyAction(mirror, 'enter-safe-dial', [2, 5, 8]);
+await expectStatus('hand jumps to EIGHT', 'mouse-only dial safe opens');
+await clickHotspotAction('door', 'open-final-dial');
+for (const [i, digit] of [7, 8, 9].entries()) {
+  for (let n = 0; n < digit; n++) {
+    await clickLogical(799 + i * 142, 310, `final dial ${i + 1} ▲`, 45);
+  }
+}
+await screenshot('17-mouse-final-dial.png');
+await clickLogical(970, 549, 'SLIDE THE BOLT', 220);
+mirror = applyAction(mirror, 'enter-final-dial', [7, 8, 9]);
+await expectStatus('chain falls', 'mouse-only final dials accept the hours');
+await clickHotspotAction('door', 'leave-door');
+await expectStatus('step into the storm', 'mouse-only run escapes');
+console.log(`mirror ending=${mirror.ending} rival=${mirror.rivalMinutes}`);
 
 console.log(failures === 0 ? '\nPLAYTEST ALL PASS' : `\nPLAYTEST ${failures} FAILURE(S)`);
 ws.close();

@@ -187,23 +187,24 @@ export function drawChainedDoor(ctx, state, ui = null) {
   } else {
     drawChain(ctx, x + 6, y + 108, x + w - 6, y + 168, 30);
     drawChain(ctx, x + 6, y + 196, x + w - 6, y + 140, 22);
-    ctx.fillStyle = '#2e3a3d';
+    ctx.fillStyle = '#141e20';
     ctx.fillRect(x + 22, y + 238, w - 44, 58);
-    ctx.strokeStyle = PALETTE.brass;
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = PALETTE.brassBright;
+    ctx.lineWidth = 3.5;
     ctx.strokeRect(x + 22, y + 238, w - 44, 58);
     for (let i = 0; i < 3; i++) {
       const dcx = x + 58 + i * 44;
       ctx.fillStyle = PALETTE.bone;
-      ctx.beginPath(); ctx.arc(dcx, y + 267, 17, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = PALETTE.brassDark;
+      ctx.beginPath(); ctx.arc(dcx, y + 267, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = PALETTE.brass;
+      ctx.lineWidth = 3;
       ctx.stroke();
       ctx.fillStyle = PALETTE.ink;
-      ctx.font = '700 17px Georgia, serif';
+      ctx.font = '700 21px Georgia, serif';
       ctx.textAlign = 'center';
-      ctx.fillText('?', dcx, y + 273);
+      ctx.fillText('?', dcx, y + 275);
       ctx.textAlign = 'left';
     }
   }
-  nameplate(ctx, x + w / 2, y + h + 10, state.flags.doorOpen ? 'THE DOOR — OPEN' : 'CHAINED DOOR — 3 DIALS');
+  nameplate(ctx, x + w / 2, y + h + 10, state.flags.doorOpen ? 'LOCK 3 — DOOR OPEN' : 'LOCK 3 — CHAINED DOOR');
 }

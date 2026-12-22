@@ -118,7 +118,7 @@ export function drawCalendarAndKeys(ctx, state) {
   ctx.textAlign = 'left';
   if (state.hour === 6) {
     ctx.fillStyle = PALETTE.brassBright;
-    ctx.font = FONTS.labelSmall;
+    ctx.font = FONTS.label;
     ctx.fillText('◀ 6:00 SHADOW', x - 4, y + h + 16);
   }
   // four hanging keys, exactly four
@@ -131,9 +131,11 @@ export function drawCalendarAndKeys(ctx, state) {
     ctx.beginPath(); ctx.arc(hx, ky + 16, 3, 0, Math.PI * 2); ctx.fill();
     drawKey(ctx, hx, ky + 30, 0.95, i === 3 ? PALETTE.brassBright : PALETTE.brass);
   }
-  ctx.fillStyle = PALETTE.textDim;
-  ctx.font = FONTS.labelSmall;
-  ctx.fillText('4 KEYS', kx + 24, ky + 86);
+  ctx.fillStyle = 'rgba(13,26,28,0.85)';
+  ctx.fillRect(kx + 16, ky + 72, 60, 18);
+  ctx.fillStyle = PALETTE.brassBright;
+  ctx.font = FONTS.label;
+  ctx.fillText('4 KEYS', kx + 22, ky + 86);
 }
 
 const SPINE_COLORS = ['#5e2430', '#27484a', '#6b4a1f', '#33415e', '#4a2c4a', '#71563a', '#2c4a34', '#7a3b2e'];
@@ -163,9 +165,11 @@ export function drawBookshelf(ctx, state) {
     ctx.fillRect(x + 4, shelfY + 56, w - 8, 7);
   }
   if (state.hour >= 7 && !state.flags.safeOpen) {
+    ctx.fillStyle = 'rgba(13,26,28,0.85)';
+    ctx.fillRect(x - 12, y + h + 4, 196, 19);
     ctx.fillStyle = PALETTE.brassBright;
-    ctx.font = FONTS.labelSmall;
-    ctx.fillText('7:00 SHADOW → II · V · VIII', x - 8, y + h + 18);
+    ctx.font = FONTS.label;
+    ctx.fillText('7:00 SHADOW → II · V · VIII', x - 6, y + h + 18);
   }
 }
 
@@ -224,6 +228,15 @@ export function drawGreatClock(ctx, state, time, ui = null) {
     ctx.fillText(n, cx + Math.cos(a) * (fr - 20), fy + Math.sin(a) * (fr - 20) + 7);
   });
   ctx.textAlign = 'left';
+  if (state.flags.ninesCounted) {
+    // The three witnesses, chalked: a ring around IX so the counted
+    // cross-reference is visible in the room, not only in the journal.
+    ctx.strokeStyle = 'rgba(232,220,192,0.95)';
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([7, 4]);
+    ctx.beginPath(); ctx.arc(cx - (fr - 20), fy, 20, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+  }
   // minute hand = the rival creeping to twelve
   const minuteAngle = (state.rivalMinutes / 60) * Math.PI * 2 - Math.PI / 2;
   ctx.strokeStyle = PALETTE.rivalRed;
@@ -265,7 +278,24 @@ export function drawGreatClock(ctx, state, time, ui = null) {
   nameplate(ctx, cx, y + h + 8, `THE GREAT CLOCK — ${state.hour}:00`);
 }
 
-export function drawPaintingAndSafe(ctx, state) {
+// How wide the portrait reads mid-swing: 1 = flat shut, ~0.15 = swung
+// open on its hinge (foreshortened). Re-locking accelerates into the
+// slam; opening eases out. Pure, so the QA test can pin the law's feel.
+export function paintingSwing(state, ui) {
+  const rest = state.flags.paintingOpen ? { sx: 0.15, draw: false } : { sx: 1, draw: true };
+  if (!ui || ui.reducedMotion || ui.paintingAnimStart === undefined
+    || !ui.paintingAnimFrom) return rest;
+  const progress = Math.min(1, (ui.time - ui.paintingAnimStart) / 480);
+  if (progress >= 1) return rest;
+  if (ui.paintingAnimFrom === 'open') {
+    // slamming shut: ease-in, the last frames are the fastest
+    return { sx: 0.15 + 0.85 * progress * progress, draw: true };
+  }
+  const eased = 1 - Math.pow(1 - progress, 3);
+  return { sx: 1 - 0.85 * eased, draw: true };
+}
+
+export function drawPaintingAndSafe(ctx, state, ui = null) {
   const [x, y, w, h] = rectOf('painting');
   const [sx, sy, sw, sh] = rectOf('safe');
   // safe recess (always drawn; painting covers it when shut)
@@ -306,17 +336,32 @@ export function drawPaintingAndSafe(ctx, state) {
     ctx.fillStyle = PALETTE.brass;
     ctx.beginPath(); ctx.arc(dcx, dcy, 7, 0, Math.PI * 2); ctx.fill();
   }
-  if (!state.flags.paintingOpen) {
+  const swing = paintingSwing(state, ui);
+  if (swing.draw) {
     // the clockmaker's wife, painted in layers (render-portrait.js); the
     // canvas glows with hidden numerals once a candle has been burned
-    // behind it — the costly backlight choice, visible in the room
+    // behind it — the costly backlight choice, visible in the room.
+    // Mid-swing she foreshortens around the left hinge, so opening the
+    // painting — and the law slamming it — happens on screen.
+    ctx.save();
+    ctx.translate(x, 0);
+    ctx.scale(swing.sx, 1);
+    ctx.translate(-x, 0);
     drawPortrait(ctx, x, y, w, h, state.flags.candleSpentOnPortrait ? 1 : 0);
+    ctx.restore();
+    if (swing.sx < 1) {
+      // the swinging edge catches the light
+      ctx.fillStyle = 'rgba(238,210,122,0.55)';
+      ctx.fillRect(x + w * swing.sx - 3, y, 3, h);
+    }
+  }
+  if (!state.flags.paintingOpen) {
     if (state.flags.paintingRelocked) {
-      nameplate(ctx, x + w / 2, y + h + 8, 'PAINTING — RE-LOCKED!');
+      nameplate(ctx, x + w / 2, y + h + 8, 'LOCK 2 — RE-LOCKED!');
     } else {
-      nameplate(ctx, x + w / 2, y + h + 8, 'THE PAINTING');
+      nameplate(ctx, x + w / 2, y + h + 8, 'LOCK 2 — THE PAINTING');
     }
   } else {
-    nameplate(ctx, x + w / 2, y + h + 8, 'DIAL SAFE — 3 STOPS');
+    nameplate(ctx, x + w / 2, y + h + 8, 'LOCK 2 — DIAL SAFE');
   }
 }

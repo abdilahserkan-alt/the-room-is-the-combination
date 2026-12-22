@@ -34,7 +34,7 @@ export const ROOM_ACTIONS = [
     requires: { notFlags: ['calendarRead'] },
     effects: {
       flags: ['calendarRead'], clues: ['calendar-circle'], progress: true,
-      message: 'Today is circled in red: "she comes back at nine. Be gone, or be hers." The six-o\'clock shadow points here.',
+      message: 'Today is circled in red: "she comes back at nine. Be gone, or be hers." The six-o\'clock shadow points here. Nine, witnessed.',
     },
   },
   {
@@ -121,7 +121,7 @@ export const ROOM_ACTIONS = [
     requires: { notFlags: ['catSeen'] },
     effects: {
       flags: ['catSeen'], clues: ['cat-collar'], progress: true,
-      message: 'The tag reads: "NINE. Feed me at the chime." The cat sleeps on, unbothered.',
+      message: 'The tag reads: "NINE. Feed me at the chime." The cat sleeps on, unbothered. Nine, witnessed.',
     },
   },
   {
@@ -137,7 +137,23 @@ export const ROOM_ACTIONS = [
     requires: { notFlags: ['paintingSeen'] },
     effects: {
       flags: ['paintingSeen'], clues: ['portrait-woman'], progress: true,
-      message: 'A woman in teal, holding a watch stopped at nine. The frame is hinged — and latched.',
+      message: 'A woman in teal, holding a watch stopped at nine. The frame is hinged — and latched. Nine, witnessed.',
+    },
+  },
+  {
+    // Cross-reference, clue-gated: three separate objects each witness the
+    // hour nine (calendar, painting, cat). Only a player who earned all
+    // three journal clues can count them at the clock — and counting them
+    // changes how the chained door reads (see foresee-final).
+    id: 'count-three-nines', hotspot: 'clock', step: true,
+    label: 'Count the nines the room keeps',
+    requires: {
+      clues: ['calendar-circle', 'portrait-woman', 'cat-collar'],
+      notFlags: ['ninesCounted'],
+    },
+    effects: {
+      flags: ['ninesCounted'], clues: ['three-nines'], progress: true,
+      message: 'Calendar: she comes at nine. Painting: a watch stopped at nine. Cat: NINE. The room has told you its last hour three times.',
     },
   },
   {

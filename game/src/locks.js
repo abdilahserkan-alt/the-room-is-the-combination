@@ -21,7 +21,7 @@ export const LOCKS = [
   },
   {
     id: 'door', code: FINAL_DIAL,
-    clueIds: ['drawer-opened-seven', 'safe-opened-eight', 'door-remembers', 'final-combination'],
+    clueIds: ['drawer-opened-seven', 'safe-opened-eight', 'door-remembers', 'three-nines', 'final-combination'],
   },
 ];
 

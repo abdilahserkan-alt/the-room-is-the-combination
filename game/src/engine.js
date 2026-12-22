@@ -22,6 +22,10 @@ export function requirementsMet(state, requires = {}) {
     if (hasItem(state, item)) return false;
   }
   if (requires.hourAtLeast && state.hour < requires.hourAtLeast) return false;
+  // Clue-gated deductions: an action can require journal clues the player
+  // has actually earned, so cross-referencing three separate objects is a
+  // real step, not a menu row that was always there.
+  for (const clue of requires.clues ?? []) if (!state.clues.includes(clue)) return false;
   return true;
 }
 

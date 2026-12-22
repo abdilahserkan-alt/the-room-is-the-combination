@@ -13,8 +13,13 @@ import { HOTSPOTS } from '../game/src/content-hotspots.js';
 import { HINT_TIERS } from '../game/src/hints.js';
 import { CLUES } from '../game/src/content-clues.js';
 import { journalPage, journalPageCount } from '../game/src/journal.js';
-import { buttonRegistry, registerButton, wrappedLines } from '../game/src/draw-helpers.js';
+import {
+  buttonRegistry, registerButton, registerPanelBody, drawButton, wrappedLines,
+} from '../game/src/draw-helpers.js';
 import { menuRowsFor } from '../game/src/render-panels.js';
+import { buttonAt } from '../game/src/input.js';
+import { paintingSwing } from '../game/src/render-room-back.js';
+import { drawerSlide } from '../game/src/render-room-front.js';
 import { replayPath } from '../game/src/solver.js';
 
 let failures = 0;
@@ -150,6 +155,30 @@ function check(name, ok, detail = '') {
     truncated.map((c) => c.title).join(','));
 }
 
+// --- the three nines: cross-reference layer, never a gate -------------------
+{
+  // Counting requires all three witness clues actually earned.
+  let s = replayPath(['examine-calendar', 'examine-cat']);
+  s = applyAction(s, 'count-three-nines');
+  check('two witnesses cannot count the nines', !s.flags.ninesCounted);
+  s = replayPath(['examine-calendar', 'examine-painting', 'examine-cat',
+    'count-three-nines']);
+  check('three witnesses count the nines',
+    s.flags.ninesCounted && s.clues.includes('three-nines'));
+  // Foresee after lock 1, before the safe: final known early, door frozen.
+  s = replayPath(['examine-calendar', 'examine-painting', 'examine-cat',
+    'count-three-nines', 'enter-drawer-code', 'foresee-final']);
+  check('foresee-final before the safe earns finalKnown',
+    s.flags.finalKnown && !s.flags.safeOpen);
+  const frozen = applyAction(s, 'enter-final-dial', [7, 8, 9]);
+  check('foreseen door still refuses until eight is earned',
+    !frozen.flags.doorOpen && frozen.rivalMinutes === s.rivalMinutes);
+  // And the witness-free route still deduces and escapes: no soft-lock.
+  const plain = replayPath(['enter-drawer-code', 'pry-painting-latch',
+    'enter-safe-dial', 'deduce-final', 'enter-final-dial', 'leave-door']);
+  check('witness-free route still escapes', plain.ending !== null, plain.ending);
+}
+
 // --- dead data stays dead ---------------------------------------------------
 {
   check('items carry no unused glyph/where fields',
@@ -167,6 +196,73 @@ function check(name, ok, detail = '') {
   check('hit-box matches the animated visual position',
     sliding.y === 211 && rest.y === 200, `sliding y=${sliding.y}, rest y=${rest.y}`);
   buttonRegistry.buttons = [];
+}
+
+// --- panel bodies swallow clicks; buttons still win -------------------------
+{
+  buttonRegistry.buttons = [];
+  registerPanelBody(440, 482, 380, 196); // desk menu over the rug hotspot
+  registerButton(454, 534, 352, 34, 'action:read-desk-note');
+  check('menu padding click hits the panel body, not the room behind',
+    buttonAt(460, 660)?.action === 'panel-body');
+  check('menu row still beats the panel body beneath it',
+    buttonAt(630, 551)?.action === 'action:read-desk-note');
+  buttonRegistry.buttons = [];
+}
+
+// --- hover/press feedback and label auto-fit --------------------------------
+{
+  const drawn = [];
+  const fakeCtx = {
+    fillStyle: '', strokeStyle: '', lineWidth: 0, font: '', textAlign: '', textBaseline: '',
+    beginPath() {}, moveTo() {}, arcTo() {}, closePath() {},
+    fill() { drawn.push(`fill:${this.fillStyle}`); },
+    stroke() { drawn.push(`stroke:${this.strokeStyle}:${this.lineWidth}`); },
+    fillText() { drawn.push(`text:${this.font}`); },
+    measureText: (t) => ({ width: t.length * 8 }),
+  };
+  const render = () => { drawn.length = 0; buttonRegistry.buttons = [];
+    drawButton(fakeCtx, 0, 0, 352, 34, 'Foresee: seven earned, nine witnessed — what between?',
+      { action: 'action:foresee-final', font: '14px Georgia, serif' });
+    return [...drawn]; };
+  buttonRegistry.hoverAction = null; buttonRegistry.pressedAction = null;
+  const rest = render();
+  buttonRegistry.hoverAction = 'action:foresee-final';
+  const hover = render();
+  buttonRegistry.pressedAction = 'action:foresee-final';
+  const pressed = render();
+  buttonRegistry.hoverAction = null; buttonRegistry.pressedAction = null;
+  buttonRegistry.buttons = [];
+  check('hover lifts the button edge', hover.some((d) => d.includes('2.5'))
+    && !rest.some((d) => d.includes('2.5')));
+  check('press sinks the button fill',
+    pressed.some((d) => d === 'fill:rgba(0,0,0,0.38)'));
+  const fontSize = parseFloat(rest.find((d) => d.startsWith('text:')).match(/([\d.]+)px/)[1]);
+  check('longest menu label shrinks to fit its button', fontSize < 14, `${fontSize}px`);
+}
+
+// --- the law slams on screen: painting swing + drawer slide ------------------
+{
+  const shut = createInitialState();
+  const open = createInitialState(); open.flags.paintingOpen = true;
+  const slamUi = { time: 240, paintingAnimStart: 0, paintingAnimFrom: 'open' };
+  const midSlam = paintingSwing(shut, slamUi);
+  check('re-locked painting is mid-swing, not teleported shut',
+    midSlam.draw && midSlam.sx > 0.15 && midSlam.sx < 1, `sx=${midSlam.sx}`);
+  check('painting swing settles shut',
+    paintingSwing(shut, { ...slamUi, time: 9999 }).sx === 1);
+  const opening = paintingSwing(open,
+    { time: 240, paintingAnimStart: 0, paintingAnimFrom: 'shut' });
+  check('opening painting foreshortens on its hinge',
+    opening.draw && opening.sx < 1 && opening.sx > 0.15, `sx=${opening.sx}`);
+  check('reduced motion: painting rests, no swing',
+    paintingSwing(open, { time: 240, paintingAnimStart: 0, paintingAnimFrom: 'shut', reducedMotion: true }).draw === false);
+  const drawerShut = createInitialState();
+  const closing = drawerSlide(drawerShut, { time: 210, drawerCloseAnimStart: 0 });
+  check('re-locked drawer slams home over time, not instantly',
+    closing > 0 && closing < 16, `slide=${closing}`);
+  check('drawer slide settles shut',
+    drawerSlide(drawerShut, { time: 9999, drawerCloseAnimStart: 0 }) === 0);
 }
 
 console.log(failures === 0 ? '\nALL QA CHECKS PASS' : `\n${failures} QA CHECK(S) FAILED`);

@@ -2,7 +2,7 @@
 // action menu, brass keypad, dial safe, final door dials, clue journal,
 // help, pause, and the ending card.
 import { PALETTE, FONTS } from './palette.js';
-import { panel, drawButton, wrapText, roundedRect } from './draw-helpers.js';
+import { panel, drawButton, wrapText, roundedRect, registerPanelBody } from './draw-helpers.js';
 import { availableActions } from './engine.js';
 import { HOTSPOT_BY_ID } from './content-hotspots.js';
 import { journalPage, hoursEarnedLine } from './journal.js';
@@ -41,6 +41,7 @@ export function drawActionMenu(ctx, state, ui) {
   const x = Math.max(12, Math.min(hx + hw / 2 - w / 2, 1280 - w - 12));
   const y = Math.max(100, Math.min(hy + 30, 688 - h - 8));
   panel(ctx, x, y, w, h);
+  registerPanelBody(x, y, w, h);
   ctx.fillStyle = PALETTE.brassBright;
   ctx.font = FONTS.title;
   ctx.fillText(hotspot.label.toUpperCase(), x + 18, y + 34);
@@ -65,6 +66,7 @@ export function drawActionMenu(ctx, state, ui) {
 export function drawKeypadPanel(ctx, state, ui) {
   const x = 800; const y = 150; const w = 360; const h = 470;
   panel(ctx, x, y, w, h);
+  registerPanelBody(x, y, w, h);
   ctx.fillStyle = PALETTE.brassBright;
   ctx.font = FONTS.headlineSmall;
   ctx.fillText('BRASS KEYPAD', x + 28, y + 48);
@@ -101,6 +103,7 @@ export function drawKeypadPanel(ctx, state, ui) {
 export function drawSafeDialPanel(ctx, state, ui) {
   const x = 760; const y = 130; const w = 440; const h = 500;
   panel(ctx, x, y, w, h);
+  registerPanelBody(x, y, w, h);
   ctx.fillStyle = PALETTE.brassBright;
   ctx.font = FONTS.headlineSmall;
   ctx.fillText('DIAL SAFE', x + 28, y + 48);
@@ -174,6 +177,7 @@ export function drawSafeDialPanel(ctx, state, ui) {
 export function drawFinalDialPanel(ctx, state, ui) {
   const x = 720; const y = 150; const w = 500; const h = 440;
   panel(ctx, x, y, w, h);
+  registerPanelBody(x, y, w, h);
   ctx.fillStyle = PALETTE.brassBright;
   ctx.font = FONTS.headlineSmall;
   ctx.fillText('THE CHAINED DOOR', x + 28, y + 48);
@@ -219,6 +223,7 @@ export function drawJournalPanel(ctx, state, ui) {
   // Offset right so the hour shadow and the bookshelf it lights stay visible.
   const x = 438; const y = 108; const w = 812; const h = 556;
   panel(ctx, x, y, w, h, 'rgba(24,20,14,0.95)');
+  registerPanelBody(x, y, w, h);
   ctx.fillStyle = PALETTE.brassBright;
   ctx.font = FONTS.headlineSmall;
   ctx.fillText('JOURNAL — CLUES IN PLAIN SIGHT', x + 30, y + 46);
@@ -260,6 +265,7 @@ export function drawJournalPanel(ctx, state, ui) {
 export function drawHelpPanel(ctx) {
   const x = 340; const y = 140; const w = 600; const h = 480;
   panel(ctx, x, y, w, h);
+  registerPanelBody(x, y, w, h);
   ctx.fillStyle = PALETTE.brassBright;
   ctx.font = FONTS.headlineSmall;
   ctx.fillText('HOW TO ESCAPE', x + 30, y + 48);
@@ -291,6 +297,7 @@ export function drawEndingPanel(ctx, state) {
   ctx.fillRect(0, 88, 1280, 600);
   const x = 290; const y = 180; const w = 700; const h = 400;
   panel(ctx, x, y, w, h);
+  registerPanelBody(x, y, w, h);
   ctx.fillStyle = PALETTE.brassBright;
   ctx.font = '700 38px Georgia, serif';
   ctx.textAlign = 'center';

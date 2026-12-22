@@ -21,7 +21,22 @@ export function attachInput(canvas, game) {
     game.ui.mouseY = y;
     const hotspot = y > 88 && y < 688 ? hotspotAt(x, y) : null;
     game.ui.hoverLabel = hotspot && !game.ui.panel ? hotspot.label : null;
-    canvas.style.cursor = hotspot || buttonAt(x, y) ? 'pointer' : 'default';
+    const button = buttonAt(x, y);
+    buttonRegistry.hoverAction = button && button.action !== 'panel-body' ? button.action : null;
+    canvas.style.cursor = hotspot || button ? 'pointer' : 'default';
+  });
+
+  // Press feedback: the button sinks under the finger and rises on
+  // release, which is when the click (and the action) actually fires.
+  canvas.addEventListener('mousedown', (event) => {
+    const { x, y } = toLogical(event);
+    buttonRegistry.pressedAction = buttonAt(x, y)?.action ?? null;
+  });
+  canvas.addEventListener('mouseup', () => { buttonRegistry.pressedAction = null; });
+  canvas.addEventListener('mouseleave', () => {
+    buttonRegistry.pressedAction = null;
+    buttonRegistry.hoverAction = null;
+    game.ui.hoverLabel = null;
   });
 
   canvas.addEventListener('click', (event) => {
@@ -96,7 +111,9 @@ export function attachInput(canvas, game) {
   });
 }
 
-function buttonAt(x, y) {
+// Exported for the QA test: last registered wins, so panel buttons beat
+// the panel-body blocker registered beneath them.
+export function buttonAt(x, y) {
   const buttons = buttonRegistry.buttons;
   for (let i = buttons.length - 1; i >= 0; i--) {
     const b = buttons[i];

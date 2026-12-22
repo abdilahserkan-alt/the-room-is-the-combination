@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/abdilahserkan-alt/the-room-is-the-combination/rank.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
 [![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/abdilahserkan-alt/the-room-is-the-combination/reward.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
 
-**Entry title:** THE ROOM IS THE COMBINATION: every lock you open re-locks another — escape the clockmaker's ninth hour (3 locks, 53 clue steps, 16 tools, 5 endings)
+**Entry title:** THE ROOM IS THE COMBINATION: every lock you open re-locks another — escape the clockmaker's ninth hour (3 locks, 55 clue steps, 16 tools, 5 endings)
 
 **Every lock you open re-locks another — escape the clockmaker's ninth hour.**
 
@@ -19,7 +19,9 @@ great clock one hour. Its shadow moves across the room, hiding one clue and
 lighting the next. No code is written down anywhere — the drawer wants the
 room counted (gears, keys, candles), the safe wants the volumes the
 seven-o'clock shadow chooses, and the door wants the hours you earned, in
-the order you earned them. The room is the combination.
+the order you earned them. Three objects witness the ninth hour —
+calendar, painting, cat — and a player who counts all three can
+foresee the door's combination before the safe even opens. The room is the combination.
 
 Your rival is **the Ninth Hour**: wrong codes, hints, and brute force feed
 its minute hand. At 60 minutes the tenth chime sounds and the floodgate
@@ -27,9 +29,9 @@ opens. Hints only unlock when you are genuinely stuck — and they cost time.
 
 ## Content (counted from the game data, verified by tests)
 
-- 3 chained locks · 53 clue steps · 22 hotspots · 16 tools
-- 8 inventory combinations · 28 journal clues · 5 endings
-- 132 total content units, solvability proven by a BFS solver over the
+- 3 chained locks · 55 clue steps · 22 hotspots · 16 tools
+- 8 inventory combinations · 29 journal clues · 5 endings
+- 135 total content units, solvability proven by a BFS solver over the
   exact engine the player uses (`node tools/test-solver.mjs`)
 - Costly choices in plain sight: hints and brute force feed the rival,
   forcing the toolbox costs 6 minutes, and burning your only lit candle
